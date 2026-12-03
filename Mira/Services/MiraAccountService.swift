@@ -81,6 +81,17 @@ final class MiraAccountService: @unchecked Sendable {
         authorized: Bool,
         timeout: TimeInterval = 30
     ) async throws -> Response {
+        try await sendJSON(path, method: method, body: body, authorized: authorized, timeout: timeout)
+    }
+
+    /// Signed-in request with any JSON body, for features beyond the account itself.
+    func sendJSON<Body: Encodable, Response: Decodable>(
+        _ path: String,
+        method: String,
+        body: Body?,
+        authorized: Bool = true,
+        timeout: TimeInterval = 30
+    ) async throws -> Response {
         guard let base = serverURL else { throw MiraAccountError.noServer }
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
         request.httpMethod = method

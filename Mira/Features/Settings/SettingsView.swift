@@ -92,6 +92,16 @@ struct SettingsView: View {
                         tint: palette.accent
                     )
                 }
+                NavigationLink {
+                    MuseSettingsView(palette: palette)
+                } label: {
+                    SettingsRow(
+                        symbol: "sparkles",
+                        title: "Museとつなぐ",
+                        value: MuseBridgeService.isEnabled ? "共有中" : "オフ",
+                        tint: palette.accent
+                    )
+                }
             }
             .listRowBackground(palette.surface)
 

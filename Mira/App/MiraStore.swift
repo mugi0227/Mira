@@ -48,6 +48,9 @@ final class MiraStore {
     var trendSuggestionsEnabled = true
     @ObservationIgnored var selfTimeLogLoaded = false
     @ObservationIgnored var lastWidgetSignature: Int?
+    @ObservationIgnored var lastMuseSnapshotSignature: Int?
+    @ObservationIgnored var museSyncTask: Task<Void, Never>?
+    var lastMuseSyncAt: Date?
 
     var selectedMonth: Date {
         didSet {
@@ -233,6 +236,7 @@ final class MiraStore {
             await reconcileReminders()
             await refreshProactiveSelfTimeSuggestion()
             isReady = true
+            Task { await syncMuseBridge() }
         } catch {
             context.rollback()
             isEmergencyStorage = true
@@ -251,6 +255,7 @@ final class MiraStore {
         rebalanceProposalEntities = try context.fetch(FetchDescriptor<RebalanceProposalEntity>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))
         selectRebalanceProposalForDisplayedMonth()
         publishWidgetSnapshot()
+        scheduleMuseBridgeSync()
     }
 
     func selectRebalanceProposalForDisplayedMonth() {
