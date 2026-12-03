@@ -64,7 +64,7 @@ struct AppRootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && store.isReady {
-                Task { await store.refreshDeviceCalendar(); await store.reconcileReminders() }
+                Task { await store.refreshDeviceCalendar(); await store.reconcileReminders(); await store.syncMuseBridge() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
