@@ -111,7 +111,7 @@ struct SelectedDayPanel: View {
                         ScrollView {
                             agendaRows
                         }
-                        .contentMargins(.bottom, max(0, viewport.size.height - lastRowHeight), for: .scrollContent)
+                        .contentMargins(.bottom, tentatives.isEmpty ? max(0, viewport.size.height - lastRowHeight) : 0, for: .scrollContent)
                         .scrollTargetBehavior(.viewAligned)
                         .clipped()
                         .accessibilityIdentifier("selectedDayEventScroll")
@@ -123,14 +123,19 @@ struct SelectedDayPanel: View {
         }
     }
 
+    @ViewBuilder
     private var agendaRows: some View {
-        VStack(alignment: .leading, spacing: rowSpacing) {
-            if !items.isEmpty {
-                eventRows
+        if tentatives.isEmpty {
+            eventRows
+        } else {
+            VStack(alignment: .leading, spacing: rowSpacing) {
+                if !items.isEmpty {
+                    eventRows
+                }
+                CalendarTentativeSection(
+                    entries: tentatives, palette: palette, referenceDate: referenceDate, onSelect: onSelectTentative
+                )
             }
-            CalendarTentativeSection(
-                entries: tentatives, palette: palette, referenceDate: referenceDate, onSelect: onSelectTentative
-            )
         }
     }
 
@@ -224,7 +229,7 @@ struct SelectedDayPanel: View {
                 }
             }
         }
-        .scrollTargetLayout()
+        .scrollTargetLayout(isEnabled: tentatives.isEmpty)
     }
 
     private func workTime(_ interval: DateInterval) -> String {

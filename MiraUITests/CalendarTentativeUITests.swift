@@ -34,8 +34,12 @@ final class CalendarTentativeUITests: XCTestCase {
         let panel = app.descendants(matching: .any)["inlineDayPanel"].firstMatch
         let panelHold = panel.buttons[holdLabel]
         let panelInvitation = panel.buttons[overdueLabel]
-        XCTAssertTrue(panelInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let agenda = panel.scrollViews["selectedDayEventScroll"]
+        XCTAssertTrue(panelHold.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !panelHold.isHittable && agenda.isHittable { agenda.swipeUp() }
         XCTAssertTrue(panelHold.isHittable)
+        for _ in 0..<3 where !panelInvitation.isHittable && agenda.isHittable { agenda.swipeUp() }
+        XCTAssertTrue(panelInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertGreaterThan(panelInvitation.frame.height, panelHold.frame.height)
         XCTAssertGreaterThan(panelInvitation.frame.minY, panelHold.frame.maxY)
         let timeBar = panel.buttons["inlineDayTimeBar"]
