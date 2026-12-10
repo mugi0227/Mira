@@ -96,6 +96,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(today.isSelected)
         XCTAssertTrue(today.label.contains("仕事の日"))
         XCTAssertTrue(otherDay.label.contains("仕事の日"))
+        assertRingClearsCellEdges("2026-09-01")
+        capture("soft-minimal-today-normal-grid")
 
         otherDay.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
@@ -103,6 +105,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(otherDay.label.contains("今日"))
         XCTAssertFalse(today.isSelected)
         XCTAssertTrue(today.label.contains("今日"))
+        assertRingClearsCellEdges("2026-09-01")
+        assertRingClearsCellEdges("2026-09-02")
         capture("soft-minimal-today-and-opened-day")
 
         today.tap()
@@ -479,6 +483,13 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(goals.isHittable)
         XCTAssertGreaterThanOrEqual(goals.frame.minY, scroll.frame.minY)
         XCTAssertLessThanOrEqual(goals.frame.maxY, app.tabBars.firstMatch.frame.minY)
+    }
+
+    private func assertRingClearsCellEdges(_ date: String, file: StaticString = #filePath, line: UInt = #line) {
+        let cell = element("calendar-day-\(date)").frame
+        let ring = element("whitespace-\(date)").frame
+        XCTAssertFalse(ring.isEmpty, file: file, line: line)
+        XCTAssertTrue(cell.insetBy(dx: 2.25, dy: 2.25).contains(ring), "Ring \(ring) must clear cell edges \(cell)", file: file, line: line)
     }
 
     private func element(_ id: String) -> XCUIElement {

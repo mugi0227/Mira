@@ -233,6 +233,7 @@ struct MonthCalendarGrid: View {
         let visibleEvents = dayItems.prefix(preview.events)
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
+        let highlight = RoundedRectangle(cornerRadius: 5, style: .continuous)
 
         VStack(alignment: .leading, spacing: 2) {
             if showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
@@ -273,7 +274,7 @@ struct MonthCalendarGrid: View {
                 if let whitespace, let meterTime {
                     let fraction = whitespace.fraction(for: whitespaceMeterDirection)
                     WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette)
-                        .frame(width: fitsAvailableHeight ? 24 : 32, height: fitsAvailableHeight ? 24 : 32)
+                        .frame(width: fitsAvailableHeight ? 18 : 32, height: fitsAvailableHeight ? 18 : 32)
                         .opacity(isInDisplayedMonth ? 1 : 0.3)
                         .allowsHitTesting(false)
                         .accessibilityElement(children: .ignore)
@@ -390,15 +391,8 @@ struct MonthCalendarGrid: View {
         .padding(.bottom, fitsAvailableHeight ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
         .background {
-            if isToday || isSelected {
-                let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-                shape.fill(isToday ? palette.accentSoft : .clear)
-                    .overlay {
-                        if isSelected {
-                            shape.strokeBorder(palette.accent, lineWidth: 1.5)
-                        }
-                    }
-                    .padding(2)
+            if isToday {
+                highlight.fill(palette.accentSoft)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -412,6 +406,13 @@ struct MonthCalendarGrid: View {
         }
         .overlay(alignment: .bottom) {
             gridLine.frame(height: Metrics.dividerThickness)
+        }
+        .overlay {
+            if isSelected {
+                highlight.strokeBorder(palette.accent, lineWidth: 1.5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .dropDestination(for: String.self) { payloads, _ in
             guard allowsDragging, !privacyMode,
