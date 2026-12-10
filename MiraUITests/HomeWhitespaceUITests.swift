@@ -231,6 +231,31 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["この日に予定を追加"].waitForExistence(timeout: 5))
     }
 
+    func testLandscapeSelectedDayScrollsToEventDetails() {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launchHome(theme: "softMinimal")
+        app.buttons["calendar-date-2026-09-02"].tap()
+        XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("panel-landscape-selected")
+        let panelScroll = app.scrollViews["inlineDayPanel"]
+        XCTAssertTrue(panelScroll.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.scrollViews["selectedDayEventScroll"].exists)
+
+        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
+        XCTAssertFalse(event.isHittable)
+        panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            .press(forDuration: 0.01, thenDragTo: panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+        XCTAssertTrue(panelScroll.frame.contains(CGPoint(x: event.frame.midX, y: event.frame.midY)))
+        XCTAssertTrue(event.isHittable)
+        capture("panel-landscape-event")
+        event.tap()
+        XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
+    }
+
     func testInlinePanelLastWeekScreenshot() {
         launchHome(theme: "softMinimal")
         let day = app.buttons["calendar-date-2026-09-30"]

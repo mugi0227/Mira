@@ -19,6 +19,7 @@ private struct AgendaScrollViewport: Layout {
 }
 
 struct SelectedDayPanel: View {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let date: Date
     let items: [CalendarItemSnapshot]
     let palette: MiraThemePalette
@@ -32,6 +33,29 @@ struct SelectedDayPanel: View {
     private let rowSpacing = MiraSpacing.xs
 
     var body: some View {
+        Group {
+            if verticalSizeClass == .compact {
+                ScrollView {
+                    panelContent(scrollsAsOne: true)
+                }
+            } else {
+                panelContent(scrollsAsOne: false)
+            }
+        }
+        .foregroundStyle(palette.primaryText)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(palette.cardBorder, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(date.japaneseShortDate)の予定")
+        .accessibilityIdentifier("inlineDayPanel")
+    }
+
+    private func panelContent(scrollsAsOne: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Text(DateFormatter.mira("yyyy年M月d日(E)").string(from: date))
@@ -48,24 +72,17 @@ struct SelectedDayPanel: View {
 
             InlineWorkDayRow(date: date, hours: workIntervals.map(workTime).joined(separator: "、"), palette: palette)
 
-            agenda
-                .frame(maxHeight: .infinity, alignment: .topLeading)
+            if scrollsAsOne && !items.isEmpty {
+                eventRows
+            } else {
+                agenda
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+            }
 
             timeBar
         }
-        .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20)
-                .strokeBorder(palette.cardBorder, lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(date.japaneseShortDate)の予定")
-        .accessibilityIdentifier("inlineDayPanel")
     }
 
     @ViewBuilder
