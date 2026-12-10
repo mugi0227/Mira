@@ -70,6 +70,18 @@ final class DayFreeSlotTests: XCTestCase {
         XCTAssertEqual(working.longestMinutes, 120)
     }
 
+    func testAfterMidnightGapCannotStartOnThePreviousDay() {
+        let schedule = SleepSchedule(wakeMinute: 20 * 60, bedtimeMinute: 2 * 60)
+        let evening = TestFixtures.event(day: 2, hour: 20, duration: 4)
+        let slot = DayFreeSlot(date: day, items: [evening], baseRules: [], sleepSchedule: schedule)
+        XCTAssertEqual(slot.longestMinutes, 0)
+        XCTAssertFalse(slot.fits(minutes: 120))
+
+        let later = TestFixtures.event(day: 3, hour: 1, duration: 1)
+        let split = DayFreeSlot(date: day, items: [evening, later], baseRules: [], sleepSchedule: schedule)
+        XCTAssertEqual(split.longestMinutes, 0)
+    }
+
     private func measure(_ items: [CalendarItemSnapshot], rules: [BaseAvailabilityRule] = []) -> DayFreeSlot {
         DayFreeSlot(date: day, items: items, baseRules: rules)
     }
