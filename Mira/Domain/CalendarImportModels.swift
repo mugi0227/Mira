@@ -36,9 +36,8 @@ struct ExtractedCalendarPage: Codable, Sendable {
 
 enum ImportCandidateBuilder {
     /// Turns extracted text fields into dated candidates on Mira's calendar.
-    static func candidates(from page: ExtractedCalendarPage, sourceIndex: Int) -> [ImportCandidate] {
-        let day = DateFormatter.mira("yyyy-MM-dd", locale: Locale(identifier: "en_US_POSIX"))
-        let calendar = Calendar.mira
+    static func candidates(from page: ExtractedCalendarPage, sourceIndex: Int, calendar: Calendar = .mira) -> [ImportCandidate] {
+        let day = DateFormatter.mira("yyyy-MM-dd", locale: Locale(identifier: "en_US_POSIX"), calendar: calendar)
         return page.events.compactMap { event in
             let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty, let date = day.date(from: event.date.trimmingCharacters(in: .whitespaces)) else { return nil }
@@ -46,20 +45,26 @@ enum ImportCandidateBuilder {
             let start: Date
             let end: Date
             let startTime = event.startTime.flatMap(minutes(from:))
-            if event.allDay || startTime == nil {
-                start = calendar.startOfDay(for: date)
-                let finalDay = max(lastDay ?? date, date)
-                end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: finalDay)) ?? start.addingTimeInterval(86_400)
-            } else {
-                start = date.addingTimeInterval(TimeInterval((startTime ?? 0) * 60))
+            if !event.allDay, let startTime {
+                guard let value = time(startTime, on: date, calendar: calendar) else { return nil }
+                start = value
                 if let endTime = event.endTime.flatMap(minutes(from:)) {
-                    let endBase = calendar.startOfDay(for: lastDay ?? date)
-                    var value = endBase.addingTimeInterval(TimeInterval(endTime * 60))
-                    if value <= start { value = value.addingTimeInterval(86_400) }
-                    end = value
+                    let endDay = lastDay ?? date
+                    guard let value = time(endTime, on: endDay, calendar: calendar) else { return nil }
+                    if value <= start {
+                        let nextDay = endDay.addingDays(1, calendar: calendar)
+                        guard let next = time(endTime, on: nextDay, calendar: calendar) else { return nil }
+                        end = next
+                    } else {
+                        end = value
+                    }
                 } else {
                     end = start.addingTimeInterval(3600)
                 }
+            } else {
+                start = calendar.startOfDay(for: date)
+                let finalDay = max(lastDay ?? date, date)
+                end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: finalDay)) ?? start.addingTimeInterval(86_400)
             }
             return ImportCandidate(
                 title: title,
@@ -71,6 +76,13 @@ enum ImportCandidateBuilder {
                 sourceIndex: sourceIndex
             )
         }
+    }
+
+    private static func time(_ minutes: Int, on date: Date, calendar: Calendar) -> Date? {
+        var components = calendar.dateComponents([.year, .month, .day], from: date)
+        components.hour = minutes / 60
+        components.minute = minutes % 60
+        return calendar.date(from: components)
     }
 
     /// "9:00", "09:00", "9時" → minutes after midnight.

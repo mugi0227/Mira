@@ -43,6 +43,23 @@ final class CalendarImportParsingTests: XCTestCase {
         XCTAssertNil(ImportCandidateBuilder.minutes(from: "25:00"))
     }
 
+    func testTimedImportsPreserveLocalHoursAcrossDaylightSaving() throws {
+        let calendar = Calendar.mira(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")))
+        let page = ExtractedCalendarPage(events: [
+            .init(title: "Morning", date: "2026-03-08", startTime: "10:00", endTime: "11:30", allDay: false),
+            .init(title: "Overnight", date: "2026-03-07", startTime: "23:00", endTime: "04:00", allDay: false),
+            .init(title: "Midnight", date: "2026-03-08", startTime: "23:00", endTime: "24:00", allDay: false)
+        ])
+        let candidates = ImportCandidateBuilder.candidates(from: page, sourceIndex: 0, calendar: calendar)
+        let label = DateFormatter.mira("yyyy-MM-dd HH:mm", calendar: calendar)
+        XCTAssertEqual(candidates.map { label.string(from: $0.start) }, [
+            "2026-03-08 10:00", "2026-03-07 23:00", "2026-03-08 23:00"
+        ])
+        XCTAssertEqual(candidates.map { label.string(from: $0.end) }, [
+            "2026-03-08 11:30", "2026-03-08 04:00", "2026-03-09 00:00"
+        ])
+    }
+
     func testDuplicatesAgainstCalendarAndAcrossScreenshotsStartUnselected() {
         let existing = TestFixtures.event(title: "歯医者", day: 10, hour: 18)
         let make = { (title: String, day: Int) in
