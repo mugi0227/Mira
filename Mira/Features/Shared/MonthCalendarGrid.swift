@@ -26,6 +26,8 @@ struct MonthCalendarGrid: View {
     var onMoveItem: ((UUID, Date) -> Void)?
     var onSelectDate: ((Date) -> Void)?
     var onSelectItem: ((CalendarItemSnapshot) -> Void)?
+    var tentativesByDay: [Date: [CalendarTentativeEntry]] = [:]
+    var onSelectTentative: (CalendarTentativeEntry.Source) -> Void = { _ in }
 
     private var calendar: Calendar {
         var value = Calendar.mira
@@ -97,7 +99,10 @@ struct MonthCalendarGrid: View {
                                     onSelectItem: { onSelectItem?($0) },
                                     workIntervals: workDays.intervals(on: date, rules: baseRules, calendar: calendar),
                                     workDayRow: { AnyView(InlineWorkDayRow(date: date, hours: $0, palette: palette)) },
-                                    displayOptions: displayOptions
+                                    displayOptions: displayOptions,
+                                    tentatives: tentativesForDay(date),
+                                    referenceDate: referenceDate,
+                                    onSelectTentative: onSelectTentative
                                 )
                                 .padding(16)
                             }
@@ -163,7 +168,7 @@ struct MonthCalendarGrid: View {
         guard palette.isCatSkin, let preferredHeight else { return regular }
         let chrome = 30 + MiraSpacing.lg * 2
         let hasOverflow = cells.contains { date in
-            let count = items.filter { $0.overlapsDay(date, calendar: calendar) }.count
+            let count = items.filter { $0.overlapsDay(date, calendar: calendar) }.count + tentativesForDay(date).count
             let hasHoliday = showsPublicHolidays && JapanesePublicHolidays.isHoliday(date, calendar: calendar)
             return count > (privacyMode ? (hasHoliday ? 1 : 2) : (hasHoliday ? 0 : 1))
         }
@@ -224,9 +229,14 @@ struct MonthCalendarGrid: View {
             }
     }
 
+    private func tentativesForDay(_ date: Date) -> [CalendarTentativeEntry] {
+        privacyMode ? [] : tentativesByDay[calendar.startOfDay(for: date), default: []]
+    }
+
     @ViewBuilder
     private func dayCell(_ date: Date, index: Int, cellHeight: CGFloat) -> some View {
         let dayItems = itemsForDay(date)
+        let tentatives = tentativesForDay(date)
         let whitespace = privacyMode ? nil : DayWhitespace(date: date, items: items, baseRules: baseRules, calendar: calendar, workDays: workDays)
         let meterTime = whitespace.map { "\(whitespaceMeterDirection.timeLabel) \($0.durationText(for: whitespaceMeterDirection))" }
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
@@ -245,6 +255,13 @@ struct MonthCalendarGrid: View {
         } else {
             isCompact ? (holiday == nil ? 1 : 0) : (holiday == nil ? 2 : 1)
         }
+        let canReplaceOverflowWithTentative = !palette.isCatSkin && !isCompact && holiday == nil
+            && dayItems.count <= 1 && dayItems.count + tentatives.count == visibleItemLimit + 1
+        let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
+        let reservesTentativeSlot = entryLimit > 1 && !tentatives.isEmpty
+        let visibleEvents = dayItems.prefix(entryLimit - (reservesTentativeSlot ? 1 : 0))
+        let visibleTentatives = tentatives.prefix(entryLimit - visibleEvents.count)
+        let hiddenCount = dayItems.count + tentatives.count - visibleEvents.count - visibleTentatives.count
 
         VStack(alignment: .leading, spacing: 2) {
             if rokuyoHeight > 0, let label = CalendarDisplayOptions.rokuyo(for: date) {
@@ -353,7 +370,7 @@ struct MonthCalendarGrid: View {
                         }
                     }
                 } else {
-                    ForEach(dayItems.prefix(visibleItemLimit)) { item in
+                    ForEach(visibleEvents) { item in
                         let startTime = palette.isCatSkin ? nil : displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
                             CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime)
@@ -370,11 +387,17 @@ struct MonthCalendarGrid: View {
                         .padding(.horizontal, startTime == nil ? 0 : 2 - dayInset)
                     }
 
-                    if dayItems.count > visibleItemLimit {
+                    ForEach(visibleTentatives) { entry in
+                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true) {
+                            onSelectTentative(entry.source)
+                        }
+                    }
+
+                    if hiddenCount > 0 {
                         Button {
                             select(date)
                         } label: {
-                            Text("ほか \(dayItems.count - visibleItemLimit)件")
+                            Text("ほか \(hiddenCount)件")
                                 .font(.system(size: 8, weight: .semibold, design: .rounded))
                                 .foregroundStyle(palette.secondaryText)
                                 .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
@@ -382,7 +405,7 @@ struct MonthCalendarGrid: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("ほか\(dayItems.count - visibleItemLimit)件の予定を表示")
+                        .accessibilityLabel("ほか\(hiddenCount)件の予定を表示")
                         .accessibilityHint("この日の予定をすべて開く")
                         .accessibilityIdentifier("calendar-overflow-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
                     }

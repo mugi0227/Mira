@@ -7,6 +7,7 @@ struct HomeView: View {
     let palette: MiraThemePalette
 
     @State private var selectedItem: CalendarItemSnapshot?
+    @State private var selectedTentative: CalendarTentativeEntry.Source?
     @State private var selectedDayDestination: DayTimelineDestination?
     @State private var openedDate: Date?
     @State private var showSavedDrafts = false
@@ -72,7 +73,9 @@ struct HomeView: View {
                             workDays: store.workDayResolver,
                             onMoveItem: { id, date in store.moveItem(id: id, to: date) },
                             onSelectDate: openDay,
-                            onSelectItem: { item in if !isFriendView { selectedItem = item } }
+                            onSelectItem: { item in if !isFriendView { selectedItem = item } },
+                            tentativesByDay: isFriendView ? [:] : store.calendarTentativesByDay,
+                            onSelectTentative: { selectedTentative = $0 }
                         )
                         .simultaneousGesture(
                             monthSwipe(vertical: false),
@@ -164,6 +167,7 @@ struct HomeView: View {
         .sheet(item: $selectedItem) { item in
             EventDetailSheet(item: item, palette: palette)
         }
+        .calendarTentativeDetail($selectedTentative, palette: palette)
         .sheet(isPresented: $showSavedDrafts, onDismiss: {
             if let id = draftToResume {
                 draftToResume = nil

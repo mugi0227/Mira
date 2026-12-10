@@ -1,0 +1,68 @@
+import XCTest
+
+final class CalendarTentativeUITests: XCTestCase {
+    func testTentativeChipsAndOverduePromptAcrossCalendarSurfaces() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing", "-reset-demo", "-seed-calendar-tentatives", "-ui-theme", "softMinimal",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        if app.buttons["おすすめを確認"].waitForExistence(timeout: 5) {
+            app.buttons["おすすめを確認"].tap()
+            let start = app.buttons["余白を置いて始める"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            start.tap()
+        }
+
+        let date = app.buttons["calendar-date-2026-09-01"]
+        let holdLabel = "お茶会、仮押さえ候補"
+        let invitationLabel = "夕ごはん、検討中の誘い"
+        let overdueLabel = invitationLabel + "、返事の期限を過ぎました"
+        let firstDay = app.descendants(matching: .any)["calendar-day-2026-09-01"].firstMatch
+        let monthHold = firstDay.buttons[holdLabel]
+        XCTAssertTrue(monthHold.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        XCTAssertTrue(firstDay.buttons[invitationLabel].isHittable)
+        capture("tentative-month")
+
+        monthHold.tap()
+        XCTAssertTrue(app.navigationBars["日程調整"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+
+        date.tap()
+        let panel = app.descendants(matching: .any)["inlineDayPanel"].firstMatch
+        let panelHold = panel.buttons[holdLabel]
+        let panelInvitation = panel.buttons[overdueLabel]
+        XCTAssertTrue(panelInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(panelHold.isHittable)
+        XCTAssertGreaterThan(panelInvitation.frame.height, panelHold.frame.height)
+        XCTAssertGreaterThan(panelInvitation.frame.minY, panelHold.frame.maxY)
+        let timeBar = panel.buttons["inlineDayTimeBar"]
+        let eventRows = panel.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
+        XCTAssertTrue(timeBar.label.hasSuffix("予定\(eventRows.count)件"))
+        capture("tentative-inline-panel")
+
+        panelInvitation.tap()
+        XCTAssertTrue(app.navigationBars["検討中の誘い"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+
+        timeBar.tap()
+        let timeline = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "9月1日")).firstMatch
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        let timelineInvitation = app.buttons[overdueLabel]
+        XCTAssertTrue(timelineInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.buttons[holdLabel].isHittable)
+        capture("tentative-timeline")
+
+        timelineInvitation.tap()
+        XCTAssertTrue(app.navigationBars["検討中の誘い"].waitForExistence(timeout: 5))
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

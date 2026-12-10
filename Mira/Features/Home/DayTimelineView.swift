@@ -14,6 +14,7 @@ struct DayTimelineView: View {
     var proposal: DayTimelineProposal? = nil
 
     @State private var selectedItem: CalendarItemSnapshot?
+    @State private var selectedTentative: CalendarTentativeEntry.Source?
     @State private var draggingID: UUID?
     @State private var dragOffset: CGFloat = 0
     @State private var snappedMinutes = 0
@@ -23,11 +24,19 @@ struct DayTimelineView: View {
 
     var body: some View {
         let pinnedItems = allDayItems
+        let tentatives = proposal == nil ? (store.calendarTentativesByDay[Calendar.mira.startOfDay(for: date)] ?? []) : []
         GeometryReader { viewport in
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: MiraSpacing.md) {
                     if proposal != nil { dayHeader }
+
+                    if !tentatives.isEmpty {
+                        CalendarTentativeSection(entries: tentatives, palette: palette, referenceDate: store.now) {
+                            selectedTentative = $0
+                        }
+                        .id("day-tentatives")
+                    }
 
                     if let holiday {
                         Label(holiday, systemImage: "flag.fill")
@@ -93,7 +102,7 @@ struct DayTimelineView: View {
             .onAppear {
                 if proposal == nil { store.selectedDate = date }
                 DispatchQueue.main.async {
-                    proxy.scrollTo(scrollTargetID, anchor: .top)
+                    proxy.scrollTo(tentatives.isEmpty ? scrollTargetID : "day-tentatives", anchor: .top)
                 }
             }
         }
@@ -117,6 +126,7 @@ struct DayTimelineView: View {
         .sheet(item: $selectedItem) { item in
             EventDetailSheet(item: item, palette: palette)
         }
+        .calendarTentativeDetail($selectedTentative, palette: palette)
         .sensoryFeedback(.selection, trigger: snappedMinutes)
         .sensoryFeedback(.impact(weight: .medium), trigger: draggingID)
     }
