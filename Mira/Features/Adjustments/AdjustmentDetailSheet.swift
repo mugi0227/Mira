@@ -93,14 +93,11 @@ struct AdjustmentDetailSheet: View {
 
     private var statusHeader: some View {
         HStack(spacing: MiraSpacing.md) {
-            if store.theme.isCat {
-                MiraCatView(mood: session.status == .confirmed ? .celebrating : .thinking, size: 78)
-            } else {
-                Image(systemName: session.status == .confirmed ? "checkmark.circle.fill" : "calendar.badge.clock")
-                    .font(.system(size: 44))
-                    .foregroundStyle(session.status == .confirmed ? palette.success : palette.accent)
-                    .frame(width: 78)
-            }
+            Image(systemName: session.status == .confirmed ? "checkmark.circle.fill" : "calendar.badge.clock")
+                .font(.system(size: 44))
+                .foregroundStyle(session.status == .confirmed ? palette.success : palette.accent)
+                .frame(width: 78)
+                .miraCompanion(palette, mood: session.status == .confirmed ? .celebrating : .thinking)
             VStack(alignment: .leading, spacing: 4) {
                 Text(session.title)
                     .font(.title2.bold())

@@ -65,7 +65,7 @@ struct AdjustmentsView: View {
                         }
                     } label: {
                         Image(systemName: "plus")
-                            .font(palette.isCatSkin ? .body.weight(.semibold) : .body)
+                            .font(.body)
                             .foregroundStyle(palette.isCatSkin ? palette.onAccent : palette.accent)
                             .frame(width: 44, height: 44)
                             .background {

@@ -55,10 +55,9 @@ final class CatErrorStampUITests: XCTestCase {
         }
         expectation(for: inside, evaluatedWith: nil)
         waitForExpectations(timeout: 8)
-        // Accessibility reports the rotated ink bounds, not the padded container.
-        XCTAssertLessThan(stamp.frame.minX, reply.frame.midX,
-                          "The stamp should begin under Mira's reply, not the user's side")
-        XCTAssertLessThanOrEqual(stamp.frame.maxX, reply.frame.maxX + 8)
+        XCTAssertLessThanOrEqual(stamp.frame.maxX, reply.frame.minX,
+                                 "The stamp should stay inside the assistant avatar, clear of the reply")
+        XCTAssertLessThanOrEqual(stamp.frame.midY, reply.frame.maxY)
         capture("\(theme)-failure\(extra.isEmpty ? "" : "-large-text")")
 
         // Reset is a real dismissal path: the error must not leak into a new chat.
