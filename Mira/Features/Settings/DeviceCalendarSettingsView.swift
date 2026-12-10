@@ -100,8 +100,12 @@ struct DeviceCalendarActionView: View {
     @Environment(MiraStore.self) private var store
     let item: CalendarItemSnapshot
     let palette: MiraThemePalette
-    @State private var editingEvent: EKEvent?
-    @State private var isEditorPresented = false
+    @State private var editingEvent: EditorSelection?
+
+    private struct EditorSelection: Identifiable {
+        let id = UUID()
+        let event: EKEvent
+    }
 
     private var current: CalendarItemSnapshot { store.items.first { $0.id == item.id } ?? item }
 
@@ -112,9 +116,11 @@ struct DeviceCalendarActionView: View {
                 Text("変更と削除はカレンダー編集画面に反映されます。繰り返す予定は変更する範囲をそこで選べます。")
                     .font(.caption).foregroundStyle(palette.secondaryText)
                 Button("カレンダーで編集") {
-                    editingEvent = store.deviceCalendarService.event(for: reference)
-                    if editingEvent != nil { isEditorPresented = true }
-                    else { store.toast = "予定を取得できません。カレンダー接続を確認してください。" }
+                    guard let event = store.deviceCalendarService.event(for: reference) else {
+                        store.toast = "予定を取得できません。カレンダー接続を確認してください。"
+                        return
+                    }
+                    editingEvent = EditorSelection(event: event)
                 }
                 .frame(minHeight: 44)
             } else if !store.demoModeEnabled && current.countsAgainstWhitespace {
@@ -134,12 +140,10 @@ struct DeviceCalendarActionView: View {
             }
         }
         .foregroundStyle(palette.primaryText)
-        .sheet(isPresented: $isEditorPresented, onDismiss: {
+        .sheet(item: $editingEvent, onDismiss: {
             Task { await store.refreshDeviceCalendar(around: current.startDate, through: current.endDate) }
-        }) {
-            if let editingEvent {
-                DeviceEventEditor(eventStore: store.deviceCalendarService.eventStore, event: editingEvent)
-            }
+        }) { selection in
+            DeviceEventEditor(eventStore: store.deviceCalendarService.eventStore, event: selection.event)
         }
     }
 }
