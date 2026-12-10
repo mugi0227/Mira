@@ -168,14 +168,18 @@ struct WhitespaceGoalNudgeEvaluator: Sendable {
 
     private func fitsTogether(_ demands: [Demand], multiplier: Double, capacities: [Int]) -> Bool {
         var free = capacities
+        var totalNeeded = 0
+        var packedSlots = 0
         for demand in demands.sorted(by: { $0.duration > $1.duration }) {
-            let slots = Int(Double(demand.needed) * multiplier) + 1
-            for _ in 0..<slots {
+            totalNeeded += demand.needed
+            let requiredSlots = Int(Double(totalNeeded) * multiplier) + 1
+            for _ in packedSlots..<requiredSlots {
                 guard let best = free.indices.filter({ free[$0] >= demand.duration }).min(by: { free[$0] < free[$1] }) else {
                     return false
                 }
                 free[best] -= demand.duration
             }
+            packedSlots = requiredSlots
         }
         return true
     }

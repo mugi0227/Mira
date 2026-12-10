@@ -29,6 +29,18 @@ final class WhitespaceGoalNudgeTests: XCTestCase {
         XCTAssertEqual(evaluate(hour: 20, items: [split], goals: [long])?.availableChances, 0)
     }
 
+    func testCombinedCapacityRequiresOneExtraSlotAtTightThreshold() {
+        let goals = [goal(.rest), goal(.reading)]
+        XCTAssertNil(evaluate(hour: 20, goals: goals, threshold: .tight))
+        XCTAssertEqual(evaluate(hour: 21, goals: goals, threshold: .tight)?.isCombinedTightness, true)
+    }
+
+    func testCombinedCapacityScalesTotalBeforeRounding() {
+        let goals = [goal(.rest), goal(.reading)]
+        XCTAssertNil(evaluate(hour: 19, goals: goals, threshold: .early))
+        XCTAssertEqual(evaluate(hour: 20, goals: goals, threshold: .early)?.isCombinedTightness, true)
+    }
+
     func testPastMonthAndNoRemainingGoalsAreQuiet() {
         XCTAssertNil(evaluate(hour: 22, month: TestFixtures.date(2026, 8, 1), goals: [goal()]))
         XCTAssertNil(evaluate(hour: 22, goals: []))
