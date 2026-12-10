@@ -60,6 +60,18 @@ final class CalendarImportParsingTests: XCTestCase {
         ])
     }
 
+    func testNonexistentSpringForwardStartDoesNotRollEndOvernight() throws {
+        let calendar = Calendar.mira(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")))
+        let page = ExtractedCalendarPage(events: [
+            .init(title: "Spring forward", date: "2026-03-08", startTime: "02:30", endTime: "03:00", allDay: false)
+        ])
+        let candidate = try XCTUnwrap(ImportCandidateBuilder.candidates(from: page, sourceIndex: 0, calendar: calendar).first)
+        let label = DateFormatter.mira("yyyy-MM-dd HH:mm", calendar: calendar)
+        XCTAssertEqual(label.string(from: candidate.start), "2026-03-08 03:30")
+        XCTAssertEqual(label.string(from: candidate.end), "2026-03-08 03:00")
+        XCTAssertTrue(candidate.needsReview)
+    }
+
     func testDuplicatesAgainstCalendarAndAcrossScreenshotsStartUnselected() {
         let existing = TestFixtures.event(title: "歯医者", day: 10, hour: 18)
         let make = { (title: String, day: Int) in

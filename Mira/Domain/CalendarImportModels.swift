@@ -50,14 +50,10 @@ enum ImportCandidateBuilder {
                 start = value
                 if let endTime = event.endTime.flatMap(minutes(from:)) {
                     let endDay = lastDay ?? date
-                    guard let value = time(endTime, on: endDay, calendar: calendar) else { return nil }
-                    if value <= start {
-                        let nextDay = endDay.addingDays(1, calendar: calendar)
-                        guard let next = time(endTime, on: nextDay, calendar: calendar) else { return nil }
-                        end = next
-                    } else {
-                        end = value
-                    }
+                    let isOvernight = calendar.isDate(endDay, inSameDayAs: date) && endTime <= startTime
+                    let resolvedEndDay = isOvernight ? endDay.addingDays(1, calendar: calendar) : endDay
+                    guard let value = time(endTime, on: resolvedEndDay, calendar: calendar) else { return nil }
+                    end = value
                 } else {
                     end = start.addingTimeInterval(3600)
                 }
