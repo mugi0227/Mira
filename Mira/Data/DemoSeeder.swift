@@ -92,7 +92,9 @@ enum DemoSeeder {
             ))
             context.insert(PendingInvitationEntity(
                 title: "夕ごはん", replyDeadline: base.addingDays(-1, calendar: clock.calendar),
-                candidates: [candidate(on: base, time: .evening, calendar: clock.calendar)]
+                candidates: [base, base.addingDays(2, calendar: clock.calendar)].map {
+                    candidate(on: $0, time: .evening, calendar: clock.calendar)
+                }
             ))
         }
         if ProcessInfo.processInfo.arguments.contains("-seed-confirmed-adjustment") {

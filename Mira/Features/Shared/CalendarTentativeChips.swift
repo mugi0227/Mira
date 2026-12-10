@@ -48,7 +48,7 @@ struct CalendarTentativeSection: View {
     let entries: [CalendarTentativeEntry]
     let palette: MiraThemePalette
     let referenceDate: Date
-    let onSelect: (CalendarTentativeEntry.Source) -> Void
+    let onSelect: (CalendarTentativeEntry) -> Void
 
     var body: some View {
         if !entries.isEmpty {
@@ -63,7 +63,7 @@ struct CalendarTentativeSection: View {
                         entry: entry,
                         palette: palette,
                         showsDeadlinePrompt: entry.isOverdue(at: referenceDate)
-                    ) { onSelect(entry.source) }
+                    ) { onSelect(entry) }
                 }
             }
         }
@@ -72,18 +72,18 @@ struct CalendarTentativeSection: View {
 
 private struct CalendarTentativeDetail: View {
     @Environment(MiraStore.self) private var store
-    let source: CalendarTentativeEntry.Source
+    let entry: CalendarTentativeEntry
     let palette: MiraThemePalette
 
     var body: some View {
-        switch source {
+        switch entry.source {
         case .adjustment(let id):
             if let session = store.adjustments.first(where: { $0.id == id }) {
                 AdjustmentDetailSheet(session: session, palette: palette)
             }
         case .invitation(let id):
             if let invitation = store.pendingInvitations.first(where: { $0.id == id }) {
-                PendingInvitationDetailSheet(invitation: invitation, palette: palette)
+                PendingInvitationDetailSheet(invitation: invitation, palette: palette, candidateID: entry.id)
             }
         }
     }
@@ -91,9 +91,9 @@ private struct CalendarTentativeDetail: View {
 
 extension View {
     func calendarTentativeDetail(
-        _ source: Binding<CalendarTentativeEntry.Source?>,
+        _ selection: Binding<CalendarTentativeEntry?>,
         palette: MiraThemePalette
     ) -> some View {
-        sheet(item: source) { CalendarTentativeDetail(source: $0, palette: palette) }
+        sheet(item: selection) { CalendarTentativeDetail(entry: $0, palette: palette) }
     }
 }

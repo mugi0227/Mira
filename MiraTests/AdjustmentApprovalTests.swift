@@ -115,6 +115,30 @@ final class AdjustmentApprovalTests: XCTestCase {
         XCTAssertTrue(store.items.contains { $0.id == existing.id })
     }
 
+    func testAcceptingSelectedInvitationCandidateDoesNotUseFirstDate() async throws {
+        let store = try makeStore()
+        let first = store.candidate(on: TestFixtures.date(day: 10), timeOfDay: .evening)
+        let second = store.candidate(on: TestFixtures.date(day: 12), timeOfDay: .evening)
+        let invitation = PendingInvitationEntity(title: "夕ごはん", candidates: [first, second])
+        store.context.insert(invitation)
+        try store.context.save()
+        try store.refresh()
+
+        let selected = try XCTUnwrap(store.invitationCandidate(invitation, candidateID: second.id))
+        XCTAssertEqual(selected, second)
+        let event = await store.prepareEvent(
+            title: invitation.title, startDate: selected.startDate, endDate: selected.endDate,
+            isAllDay: false, isImportant: false
+        )
+        let context = store.scheduleReviewContext()
+        XCTAssertFalse(store.acceptPending(invitation, candidateID: first.id, approvedEvent: event, reviewContext: context, resolution: .exception))
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertTrue(store.acceptPending(invitation, candidateID: second.id, approvedEvent: event, reviewContext: context, resolution: .exception))
+        XCTAssertEqual(store.items.map(\.startDate), [second.startDate])
+        XCTAssertEqual(invitation.status, .accepted)
+        XCTAssertTrue(store.calendarTentativesByDay.isEmpty)
+    }
+
     private func makeAdjustment(_ store: MiraStore) -> AdjustmentEntity {
         let session = AdjustmentEntity(
             title: "オンライン相談", status: .draft,

@@ -59,6 +59,43 @@ final class CalendarTentativeUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["検討中の誘い"].waitForExistence(timeout: 5))
     }
 
+    func testAcceptingFromSecondInvitationChipConfirmsThatDate() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing", "-reset-demo", "-seed-calendar-tentatives", "-ui-theme", "softMinimal",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        if app.buttons["おすすめを確認"].waitForExistence(timeout: 5) {
+            app.buttons["おすすめを確認"].tap()
+            let start = app.buttons["余白を置いて始める"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            start.tap()
+        }
+
+        let firstDay = app.descendants(matching: .any)["calendar-day-2026-09-01"].firstMatch
+        let secondDay = app.descendants(matching: .any)["calendar-day-2026-09-03"].firstMatch
+        let chip = secondDay.buttons["夕ごはん、検討中の誘い"]
+        XCTAssertTrue(chip.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        chip.tap()
+        let sheet = app.navigationBars["検討中の誘い"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let accept = app.buttons["参加する"]
+        for _ in 0..<3 where !accept.isHittable { app.swipeUp() }
+        XCTAssertTrue(accept.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        accept.tap()
+        let acceptWithReview = app.buttons.matching(NSPredicate(format: "label IN %@", ["このまま参加する", "今回は例外として参加"])).firstMatch
+        if acceptWithReview.waitForExistence(timeout: 3) { acceptWithReview.tap() }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+        let eventLabel = NSPredicate(format: "label BEGINSWITH %@ AND NOT label CONTAINS %@", "夕ごはん、", "検討中の誘い")
+        XCTAssertTrue(secondDay.buttons.matching(eventLabel).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(firstDay.buttons.matching(eventLabel).firstMatch.exists)
+        XCTAssertFalse(firstDay.buttons["夕ごはん、検討中の誘い"].exists)
+        XCTAssertFalse(chip.exists)
+    }
+
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

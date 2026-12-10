@@ -27,7 +27,7 @@ struct MonthCalendarGrid: View {
     var onSelectDate: ((Date) -> Void)?
     var onSelectItem: ((CalendarItemSnapshot) -> Void)?
     var tentativesByDay: [Date: [CalendarTentativeEntry]] = [:]
-    var onSelectTentative: (CalendarTentativeEntry.Source) -> Void = { _ in }
+    var onSelectTentative: (CalendarTentativeEntry) -> Void = { _ in }
 
     private var calendar: Calendar {
         var value = Calendar.mira
@@ -389,7 +389,7 @@ struct MonthCalendarGrid: View {
 
                     ForEach(visibleTentatives) { entry in
                         CalendarTentativeChip(entry: entry, palette: palette, isCompact: true) {
-                            onSelectTentative(entry.source)
+                            onSelectTentative(entry)
                         }
                     }
 

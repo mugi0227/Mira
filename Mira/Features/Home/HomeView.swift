@@ -7,7 +7,7 @@ struct HomeView: View {
     let palette: MiraThemePalette
 
     @State private var selectedItem: CalendarItemSnapshot?
-    @State private var selectedTentative: CalendarTentativeEntry.Source?
+    @State private var selectedTentative: CalendarTentativeEntry?
     @State private var selectedDayDestination: DayTimelineDestination?
     @State private var openedDate: Date?
     @State private var showSavedDrafts = false

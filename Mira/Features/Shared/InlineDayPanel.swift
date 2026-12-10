@@ -12,7 +12,7 @@ struct InlineDayPanel: View {
     var displayOptions: CalendarDisplayOptions? = nil
     var tentatives: [CalendarTentativeEntry] = []
     var referenceDate: Date = .now
-    var onSelectTentative: (CalendarTentativeEntry.Source) -> Void = { _ in }
+    var onSelectTentative: (CalendarTentativeEntry) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

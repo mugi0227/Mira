@@ -1,11 +1,9 @@
 import Foundation
 
 struct CalendarTentativeEntry: Identifiable {
-    enum Source: Hashable, Identifiable {
+    enum Source: Hashable {
         case adjustment(UUID)
         case invitation(UUID)
-
-        var id: Self { self }
 
         var label: String {
             switch self {

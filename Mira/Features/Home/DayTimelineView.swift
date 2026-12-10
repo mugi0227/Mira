@@ -14,7 +14,7 @@ struct DayTimelineView: View {
     var proposal: DayTimelineProposal? = nil
 
     @State private var selectedItem: CalendarItemSnapshot?
-    @State private var selectedTentative: CalendarTentativeEntry.Source?
+    @State private var selectedTentative: CalendarTentativeEntry?
     @State private var draggingID: UUID?
     @State private var dragOffset: CGFloat = 0
     @State private var snappedMinutes = 0
