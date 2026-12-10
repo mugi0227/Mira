@@ -201,11 +201,16 @@ struct MiraAvatar: View {
     let palette: MiraThemePalette
     var size: CGFloat = 32
     var mood: CatMood = .happy
+    var showsFailure = false
+
+    private var showsStamp: Bool { showsFailure && palette.isCatSkin }
 
     var body: some View {
         ZStack {
             Circle().fill(palette.elevatedSurface)
-            if store.theme.isCat {
+            if showsStamp {
+                CatErrorStamp(theme: palette.kind, palette: palette, size: size * 0.7)
+            } else if store.theme.isCat {
                 MiraCatView(mood: mood, size: size * (store.theme == .pixelCat ? 0.9 : 0.6))
             } else {
                 Image(systemName: "leaf.fill")
@@ -216,13 +221,12 @@ struct MiraAvatar: View {
         .frame(width: size, height: size)
         .overlay { Circle().strokeBorder(palette.accent.opacity(0.2), lineWidth: 1) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mira")
-        .accessibilityIdentifier("miraAvatar")
+        .accessibilityLabel(showsStamp ? "Mira、だめだ〜、目がばつ印の猫" : "Mira")
+        .accessibilityIdentifier(showsStamp ? "catErrorStamp" : "miraAvatar")
     }
 }
 
 private struct ChatBubble: View {
-    @Environment(MiraStore.self) private var store
     let message: ChatMessage
     let palette: MiraThemePalette
 
@@ -239,8 +243,11 @@ private struct ChatBubble: View {
                     .textSelection(.enabled)
             }
         } else {
-            HStack(alignment: .top, spacing: MiraSpacing.xs) {
-                MiraAvatar(palette: palette, size: 32, mood: message.isStreaming ? .thinking : (message.failure == nil ? .happy : .tired))
+            let failed = message.failure != nil && !message.isStreaming
+            HStack(alignment: failed ? .bottom : .top, spacing: MiraSpacing.xs) {
+                MiraAvatar(palette: palette, size: 32,
+                           mood: message.isStreaming ? .thinking : (message.failure == nil ? .happy : .tired),
+                           showsFailure: failed)
                 VStack(alignment: .leading, spacing: MiraSpacing.xs) {
                     if !message.activities.isEmpty {
                         ActivityTrail(activities: message.activities, palette: palette)
@@ -262,13 +269,6 @@ private struct ChatBubble: View {
                             .accessibilityIdentifier(message.isStreaming
                                 ? "chatAssistantStreaming"
                                 : (message.isProactive == true ? "chatProactiveText" : "chatAssistantText"))
-                    }
-                    if message.failure != nil && !message.isStreaming && store.theme.isCat {
-                        HStack {
-                            CatErrorStamp(theme: store.theme, palette: palette)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.top, MiraSpacing.xs)
                     }
                     ForEach(message.cards) { card in
                         ChatCardView(card: card, messageID: message.id, palette: palette)

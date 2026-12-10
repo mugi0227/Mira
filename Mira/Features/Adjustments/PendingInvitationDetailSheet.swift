@@ -76,14 +76,11 @@ struct PendingInvitationDetailSheet: View {
 
     private var header: some View {
         HStack(spacing: MiraSpacing.md) {
-            if store.theme.isCat {
-                MiraCatView(mood: .thinking, size: 76)
-            } else {
-                Image(systemName: "questionmark.bubble.fill")
-                    .font(.system(size: 42))
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 76)
-            }
+            Image(systemName: "questionmark.bubble.fill")
+                .font(.system(size: 42))
+                .foregroundStyle(palette.accent)
+                .frame(width: 76)
+                .miraCompanion(palette, mood: .thinking)
             VStack(alignment: .leading, spacing: 4) {
                 Text(invitation.title)
                     .font(.title2.bold())

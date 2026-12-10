@@ -5,37 +5,25 @@ import SwiftUI
 struct CatErrorStamp: View {
     let theme: AppThemeKind
     let palette: MiraThemePalette
-    @ScaledMetric(relativeTo: .caption) private var catWidth: CGFloat = 76
+    let size: CGFloat
 
     private var ink: Color { palette.secondaryText }
     private var isOutline: Bool { theme == .onelineCat }
 
     var body: some View {
-        VStack(spacing: 4) {
-            ZStack {
-                if isOutline {
-                    ErrorCatOutline()
-                        .stroke(ink, style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
-                } else {
-                    ErrorCatOutline().fill(ink)
-                }
-                ErrorCatFace()
-                    .stroke(isOutline ? ink : palette.surface,
-                            style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        ZStack {
+            if isOutline {
+                ErrorCatOutline()
+                    .stroke(ink, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+            } else {
+                ErrorCatOutline().fill(ink)
             }
-            .frame(width: catWidth, height: catWidth * 0.7)
-            .rotationEffect(.degrees(-7))
-            .padding(6)
-
-            Text("だめだ〜")
-                .font(.system(.caption, design: .rounded, weight: .medium))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
+            ErrorCatFace()
+                .stroke(isOutline ? ink : palette.surface,
+                        style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
         }
-        .padding(4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("だめだ〜、目がばつ印の猫")
-        .accessibilityIdentifier("catErrorStamp")
+        .frame(width: size, height: size * 0.7)
+        .rotationEffect(.degrees(-7))
     }
 }
 

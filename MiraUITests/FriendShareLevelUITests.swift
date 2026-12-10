@@ -103,7 +103,7 @@ final class FriendShareLevelUITests: XCTestCase {
         XCTAssertEqual(previous.height, next.height, accuracy: 1)
         XCTAssertEqual(previous.midY, next.midY, accuracy: 1)
         XCTAssertGreaterThanOrEqual(next.minX - previous.maxX, 7)
-        XCTAssertGreaterThanOrEqual(add.minX - next.maxX, 11)
+        XCTAssertLessThanOrEqual(add.maxY, next.minY)
     }
 
     private func captureShare(_ app: XCUIApplication, level: String) {

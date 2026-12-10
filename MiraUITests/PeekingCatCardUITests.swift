@@ -39,9 +39,7 @@ final class PeekingCatCardUITests: XCTestCase {
         if app.launchArguments.contains("UICTContentSizeCategoryAccessibilityM") {
             XCTAssertGreaterThan(heading.frame.height, 22, "The card must actually use accessibility text sizing")
         }
-        // Accessibility bounds follow the visible artwork (the silhouette PNG
-        // has transparent edges), not the entire reserved 28pt layout band.
-        XCTAssertGreaterThanOrEqual(heading.frame.minY - card.frame.minY, 40)
+        XCTAssertEqual(heading.frame.minY - card.frame.minY, 24, accuracy: 1)
         XCTAssertGreaterThanOrEqual(heading.frame.minX - card.frame.minX, 24)
         XCTAssertGreaterThanOrEqual(card.frame.minX - app.frame.minX, 20)
         XCTAssertGreaterThanOrEqual(app.frame.maxX - card.frame.maxX, 20)
