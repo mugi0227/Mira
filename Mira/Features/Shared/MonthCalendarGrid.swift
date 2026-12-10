@@ -96,7 +96,7 @@ struct MonthCalendarGrid: View {
                                     onOpenTimeline: { onOpenTimeline?(date) },
                                     onSelectItem: { onSelectItem?($0) },
                                     workIntervals: workDays.intervals(on: date, rules: baseRules, calendar: calendar),
-                                    workDayAccessory: { AnyView(WorkDayToggle(date: date, palette: palette)) },
+                                    workDayRow: { AnyView(InlineWorkDayRow(date: date, hours: $0, palette: palette)) },
                                     displayOptions: displayOptions
                                 )
                                 .padding(16)
