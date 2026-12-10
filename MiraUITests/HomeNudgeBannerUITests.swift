@@ -7,10 +7,28 @@ final class HomeNudgeBannerUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testSoftMinimalBannerAndSettingPersistence() {
+    func testSoftMinimalBannerAndSettingPersistence() throws {
         launch(theme: "softMinimal")
         assertBannerPlacement()
-        capture("home-nudge-soft-minimal")
+        let initialCalendarTop = element("monthCalendar").frame.minY
+        let heading = element("homeMonthHeading")
+        XCTAssertLessThanOrEqual(banner.frame.maxY, heading.frame.minY)
+        XCTAssertEqual(banner.frame.midX, app.frame.midX, accuracy: 12)
+        capture("home-ring-soft-minimal")
+
+        banner.tap()
+        XCTAssertTrue(app.navigationBars["余白の達成状況"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["空き枠の候補"].exists)
+        let suggestion = app.buttons["homeGoalSlotSuggestion"].firstMatch
+        XCTAssertTrue(suggestion.isHittable)
+        let day = try XCTUnwrap(suggestion.label.range(of: #"\d+月\d+日"#, options: .regularExpression))
+        let dateLabel = String(suggestion.label[day])
+        capture("home-ring-detail-sheet")
+        suggestion.tap()
+        let timeline = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@", dateLabel)).firstMatch
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.buttons.firstMatch.tap()
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
 
         let friendMode = app.buttons["friendViewToggle"]
         friendMode.tap()
@@ -29,22 +47,30 @@ final class HomeNudgeBannerUITests: XCTestCase {
         XCTAssertTrue(off.waitForExistence(timeout: 5))
         off.tap()
         app.buttons["ホーム"].firstMatch.tap()
-        XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        XCTAssertFalse(hasWarning)
+        XCTAssertEqual(element("monthCalendar").frame.minY, initialCalendarTop, accuracy: 1)
 
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
         XCTAssertTrue(element("monthCalendar").waitForExistence(timeout: 12))
-        XCTAssertFalse(banner.exists)
+        XCTAssertTrue(banner.exists)
+        XCTAssertFalse(hasWarning)
     }
 
     func testOneLineCatBanner() {
         launch(theme: "onelineCat")
         assertBannerPlacement()
-        capture("home-nudge-oneline-cat")
+        XCTAssertEqual(banner.frame.midY, app.buttons["friendViewToggle"].frame.midY, accuracy: 2)
+        capture("home-ring-oneline-cat")
+        banner.tap()
+        XCTAssertTrue(app.navigationBars["余白の達成状況"].waitForExistence(timeout: 5))
     }
 
-    private var banner: XCUIElement { element("homeWhitespaceNudgeBanner") }
+    private var banner: XCUIElement { app.buttons["homeWhitespaceNudgeBanner"] }
+
+    private var hasWarning: Bool { (banner.value as? String)?.contains("残り枠に注意") == true }
 
     private func launch(theme: String) {
         app.launchArguments = ["-ui-testing", "-reset-demo", "-seed-home-nudge", "-ui-theme", theme,
@@ -58,8 +84,8 @@ final class HomeNudgeBannerUITests: XCTestCase {
         let calendar = element("monthCalendar")
         XCTAssertTrue(heading.exists)
         XCTAssertTrue(calendar.exists)
-        XCTAssertGreaterThanOrEqual(banner.frame.minY, heading.frame.maxY)
         XCTAssertLessThanOrEqual(banner.frame.maxY, calendar.frame.minY)
+        XCTAssertTrue(hasWarning)
     }
 
     private func element(_ identifier: String) -> XCUIElement {

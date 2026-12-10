@@ -66,6 +66,38 @@ final class WhitespaceGoalNudgeTests: XCTestCase {
         XCTAssertEqual(nudge?.remainingNeeded, 1)
     }
 
+    func testGoalDetailsFindContiguousFutureSlotsWithoutUsingPlacedMargins() throws {
+        let placed = TestFixtures.event(day: 30, hour: 19, duration: 1, kind: .margin, marginKind: .rest)
+        let blocked = TestFixtures.event(day: 30, hour: 21, duration: 1)
+        let now = TestFixtures.date(day: 30, hour: 18)
+        let long = goal(.reading, duration: 120)
+        let short = goal(.rest, target: 2)
+        let rows = WhitespaceGoalNudgeEvaluator().goalStatuses(
+            month: now, now: now, items: [placed, blocked], goals: [long, short], baseRules: []
+        )
+        XCTAssertEqual(rows.map(\.chances), [0, 3])
+        XCTAssertEqual(rows.map(\.remaining), [1, 1])
+        XCTAssertTrue(rows[0].suggestions.isEmpty)
+        let suggestion = try XCTUnwrap(rows[1].suggestions.first)
+        XCTAssertEqual(rows[1].suggestions.count, 1)
+        XCTAssertEqual(suggestion.start, now)
+        XCTAssertEqual(suggestion.end, placed.startDate)
+    }
+
+    func testGoalDetailsKeepPastProgressButOfferNoPastSuggestions() throws {
+        let month = TestFixtures.date(day: 1)
+        let now = TestFixtures.date(2026, 10, 1)
+        let evaluator = WhitespaceGoalNudgeEvaluator()
+        let placed = TestFixtures.event(day: 30, hour: 19, duration: 1, kind: .margin, marginKind: .rest)
+        XCTAssertTrue(evaluator.goalStatuses(month: month, now: now, items: [], goals: [], baseRules: []).isEmpty)
+        let row = try XCTUnwrap(evaluator.goalStatuses(
+            month: month, now: now, items: [placed], goals: [goal(.rest, target: 2)], baseRules: []
+        ).first)
+        XCTAssertEqual(row.achieved, 1)
+        XCTAssertEqual(row.chances, 0)
+        XCTAssertTrue(row.suggestions.isEmpty)
+    }
+
     private func evaluate(
         hour: Int,
         month: Date = TestFixtures.date(day: 1),

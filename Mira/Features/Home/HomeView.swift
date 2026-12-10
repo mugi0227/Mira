@@ -18,6 +18,8 @@ struct HomeView: View {
     @State private var showFriendImagePreview = false
     @State private var monthHeaderHeight: CGFloat = 88
     @State private var showWhitespaceExplanation = false
+    @State private var showGoalDetails = false
+    @State private var suggestedDay: Date?
     @State private var topFadeAmount: CGFloat = 0
     private let scrollFadeHeight: CGFloat = MiraSpacing.lg
 
@@ -37,14 +39,9 @@ struct HomeView: View {
                     // The calendar leads; everything else is secondary and sits below
                     // it, while talking to Mira lives in the tab bar.
                     VStack(spacing: MiraSpacing.lg) {
-                        VStack(spacing: MiraSpacing.sm) {
-                            monthHeader
-                            if let nudge {
-                                HomeWhitespaceNudgeBanner(nudge: nudge, palette: palette)
-                            }
-                        }
-                        .padding(.horizontal, screenInset)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
+                        monthHeader(nudge: nudge)
+                            .padding(.horizontal, screenInset)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
 
                         if isFriendView {
                             friendViewBanner
@@ -154,7 +151,7 @@ struct HomeView: View {
                 FriendShareImagePreview(image: friendShareImage)
             }
         }
-        .navigationTitle("余白")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(palette.isCatSkin ? .hidden : .visible, for: .navigationBar)
         .toolbar {
@@ -165,6 +162,19 @@ struct HomeView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     addMenu
                 }
+                if !isFriendView {
+                    ToolbarItem(placement: .principal) {
+                        goalMeter(nudge: nudge)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showGoalDetails, onDismiss: openSuggestedDay) {
+            HomeGoalNudgeDetailSheet(
+                month: store.selectedMonth, nudge: nudge, statuses: monthGoalStatuses, palette: palette
+            ) { interval in
+                suggestedDay = interval.start
+                showGoalDetails = false
             }
         }
         .sheet(item: $selectedItem) { item in
@@ -288,12 +298,34 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private var monthHeader: some View {
+    private func monthHeader(nudge: WhitespaceGoalNudge?) -> some View {
         if palette.isCatSkin {
-            skyMonthHeader
+            skyMonthHeader(nudge: nudge)
         } else {
             standardMonthHeader
         }
+    }
+
+    private func goalMeter(nudge: WhitespaceGoalNudge?) -> some View {
+        let goals = store.currentMonthGoals.filter { $0.isEnabled && $0.targetCount > 0 }
+        let achieved = goals.reduce(0) { $0 + min($1.targetCount, store.progress(for: $1).current) }
+        let target = goals.reduce(0) { $0 + $1.targetCount }
+        return HomeGoalMeterButton(achieved: achieved, target: target, nudge: nudge, palette: palette) {
+            showGoalDetails = true
+        }
+    }
+
+    private var monthGoalStatuses: [WhitespaceGoalStatus] {
+        WhitespaceGoalNudgeEvaluator(workDays: store.workDayResolver).goalStatuses(
+            month: store.selectedMonth, now: store.now, items: store.items,
+            goals: store.currentMonthGoals, baseRules: store.fetchBaseRules()
+        )
+    }
+
+    private func openSuggestedDay() {
+        guard let suggestedDay else { return }
+        self.suggestedDay = nil
+        selectedDayDestination = DayTimelineDestination(date: suggestedDay)
     }
 
     private var standardMonthHeader: some View {
@@ -347,7 +379,7 @@ struct HomeView: View {
         .accessibilityIdentifier("homeMonthHeading")
     }
 
-    private var skyMonthHeader: some View {
+    private func skyMonthHeader(nudge: WhitespaceGoalNudge?) -> some View {
         VStack(alignment: .leading, spacing: MiraSpacing.xxs) {
             HStack(alignment: .center, spacing: MiraSpacing.sm) {
                 monthHeading
@@ -371,6 +403,9 @@ struct HomeView: View {
             HStack(alignment: .center) {
                 friendViewButton
                 Spacer(minLength: MiraSpacing.sm)
+                if !isFriendView {
+                    goalMeter(nudge: nudge)
+                }
             }
         }
         .foregroundStyle(palette.accent)

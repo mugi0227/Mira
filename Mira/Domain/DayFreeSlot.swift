@@ -17,20 +17,20 @@ struct DayFreeSlot: Equatable, Sendable {
         workDays: WorkDayResolver = WorkDayResolver()
     ) {
         let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
-        longestMinutes = Self.freeMinutes(
+        longestMinutes = Self.freeIntervals(
             on: date, occupied: events, baseRules: baseRules,
             notBefore: notBefore, calendar: calendar, workDays: workDays
-        ).max() ?? 0
+        ).map { Int($0.duration / 60) }.max() ?? 0
     }
 
-    static func freeMinutes(
+    static func freeIntervals(
         on date: Date,
         occupied: [DateInterval],
         baseRules: [BaseAvailabilityRule],
         notBefore: Date?,
         calendar: Calendar,
         workDays: WorkDayResolver
-    ) -> [Int] {
+    ) -> [DateInterval] {
         let day = calendar.startOfDay(for: date)
         let awakeStart = day.setting(hour: 7, calendar: calendar)
         let end = day.setting(hour: 23, calendar: calendar)
@@ -45,13 +45,13 @@ struct DayFreeSlot: Equatable, Sendable {
         }.sorted { $0.start < $1.start }
 
         var cursor = start
-        var minutes: [Int] = []
+        var free: [DateInterval] = []
         for interval in busy {
-            if interval.start > cursor { minutes.append(Int(interval.start.timeIntervalSince(cursor) / 60)) }
+            if interval.start > cursor { free.append(DateInterval(start: cursor, end: interval.start)) }
             cursor = max(cursor, interval.end)
         }
-        if end > cursor { minutes.append(Int(end.timeIntervalSince(cursor) / 60)) }
-        return minutes
+        if end > cursor { free.append(DateInterval(start: cursor, end: end)) }
+        return free
     }
 
     func fits(minutes: Int) -> Bool {

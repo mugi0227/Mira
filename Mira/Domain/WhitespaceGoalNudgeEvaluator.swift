@@ -29,10 +29,21 @@ enum MarginNudgeThreshold: String, Codable, CaseIterable, Identifiable, Sendable
 struct WhitespaceGoalNudge: Equatable, Sendable {
     let message: String
     let detail: String?
+    let highlightedGoalID: UUID
     let highlightedGoalKind: MarginKind
     let remainingNeeded: Int
     let availableChances: Int
     let isCombinedTightness: Bool
+}
+
+struct WhitespaceGoalStatus: Identifiable, Sendable {
+    let goal: MarginGoalSnapshot
+    let achieved: Int
+    let chances: Int
+    let suggestions: [DateInterval]
+
+    var id: UUID { goal.id }
+    var remaining: Int { max(0, goal.targetCount - achieved) }
 }
 
 struct WhitespaceGoalNudgeEvaluator: Sendable {
@@ -61,25 +72,15 @@ struct WhitespaceGoalNudgeEvaluator: Sendable {
               let interval = calendar.dateInterval(of: .month, for: month),
               interval.end > now else { return nil }
 
-        let key = MonthKey(date: month, calendar: calendar)
         let monthItems = items.filter { $0.startDate >= interval.start && $0.startDate < interval.end }
-        let remaining = goals.compactMap { goal -> (goal: MarginGoalSnapshot, needed: Int)? in
-            guard goal.year == key.year, goal.month == key.month, goal.isEnabled, goal.targetCount > 0 else { return nil }
+        let remaining = activeGoals(goals, month: month).compactMap { goal -> (goal: MarginGoalSnapshot, needed: Int)? in
             let needed = goal.targetCount - goal.achievedCount(in: interval, items: monthItems, calendar: calendar)
             return needed > 0 ? (goal, needed) : nil
         }
         guard !remaining.isEmpty else { return nil }
 
-        let occupied = items.filter { $0.countsAgainstWhitespace || $0.kind == .margin }.map(\.occupiedInterval)
-        var capacities: [Int] = []
-        var day = max(interval.start, calendar.startOfDay(for: now))
-        while day < interval.end {
-            capacities += DayFreeSlot.freeMinutes(
-                on: day, occupied: occupied, baseRules: baseRules,
-                notBefore: now, calendar: calendar, workDays: workDays
-            )
-            day = day.addingDays(1, calendar: calendar)
-        }
+        let capacities = freeIntervals(in: interval, now: now, items: items, baseRules: baseRules)
+            .map { Int($0.duration / 60) }
         let demands = remaining.map { goal, needed in
             Demand(goal: goal, needed: needed, chances: capacities.reduce(0) { $0 + $1 / goal.effectiveDurationMinutes })
         }
@@ -107,11 +108,62 @@ struct WhitespaceGoalNudgeEvaluator: Sendable {
         return WhitespaceGoalNudge(
             message: message,
             detail: individuallyTight ? "あと\(mostUrgent.needed)回・残りチャンス\(mostUrgent.chances)回" : nil,
+            highlightedGoalID: mostUrgent.goal.id,
             highlightedGoalKind: mostUrgent.goal.kind,
             remainingNeeded: mostUrgent.needed,
             availableChances: mostUrgent.chances,
             isCombinedTightness: !individuallyTight
         )
+    }
+
+    func goalStatuses(
+        month: Date,
+        now: Date,
+        items: [CalendarItemSnapshot],
+        goals: [MarginGoalSnapshot],
+        baseRules: [BaseAvailabilityRule]
+    ) -> [WhitespaceGoalStatus] {
+        guard let monthInterval = calendar.dateInterval(of: .month, for: month) else { return [] }
+        let active = activeGoals(goals, month: month)
+        guard !active.isEmpty else { return [] }
+        let free = freeIntervals(in: monthInterval, now: now, items: items, baseRules: baseRules)
+        return active.map { goal in
+            let achieved = goal.achievedCount(in: monthInterval, items: items, calendar: calendar)
+            let minutes = goal.effectiveDurationMinutes
+            let chances = free.reduce(0) { $0 + Int($1.duration / 60) / minutes }
+            var suggestions: [DateInterval] = []
+            var suggestedDays: Set<Date> = []
+            if achieved < goal.targetCount {
+                for interval in free where interval.duration >= Double(minutes) * 60 {
+                    guard suggestedDays.insert(calendar.startOfDay(for: interval.start)).inserted else { continue }
+                    suggestions.append(DateInterval(start: interval.start, duration: Double(minutes) * 60))
+                    if suggestions.count == 3 { break }
+                }
+            }
+            return WhitespaceGoalStatus(goal: goal, achieved: achieved, chances: chances, suggestions: suggestions)
+        }
+    }
+
+    private func activeGoals(_ goals: [MarginGoalSnapshot], month: Date) -> [MarginGoalSnapshot] {
+        let key = MonthKey(date: month, calendar: calendar)
+        return goals.filter { $0.year == key.year && $0.month == key.month && $0.isEnabled && $0.targetCount > 0 }
+    }
+
+    private func freeIntervals(
+        in month: DateInterval, now: Date, items: [CalendarItemSnapshot], baseRules: [BaseAvailabilityRule]
+    ) -> [DateInterval] {
+        guard now < month.end else { return [] }
+        let occupied = items.filter { $0.countsAgainstWhitespace || $0.kind == .margin }.map(\.occupiedInterval)
+        var free: [DateInterval] = []
+        var day = max(month.start, calendar.startOfDay(for: now))
+        while day < month.end {
+            free += DayFreeSlot.freeIntervals(
+                on: day, occupied: occupied, baseRules: baseRules,
+                notBefore: now, calendar: calendar, workDays: workDays
+            )
+            day = day.addingDays(1, calendar: calendar)
+        }
+        return free
     }
 
     private func fitsTogether(_ demands: [Demand], multiplier: Double, capacities: [Int]) -> Bool {
