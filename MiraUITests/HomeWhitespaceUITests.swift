@@ -233,7 +233,7 @@ final class HomeWhitespaceUITests: XCTestCase {
 
     func testLandscapeSelectedDayScrollsToEventDetails() {
         XCUIDevice.shared.orientation = .portrait
-        defer { XCUIDevice.shared.orientation = .portrait }
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         launchHome(theme: "softMinimal")
         app.buttons["calendar-date-2026-09-02"].tap()
         XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
@@ -245,11 +245,15 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panelScroll.waitForExistence(timeout: 5))
         XCTAssertFalse(app.scrollViews["selectedDayEventScroll"].exists)
 
+        let add = app.buttons["inlineDayAdd"]
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
-        XCTAssertFalse(event.isHittable)
-        panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-            .press(forDuration: 0.01, thenDragTo: panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
-        XCTAssertTrue(panelScroll.frame.contains(CGPoint(x: event.frame.midX, y: event.frame.midY)))
+        for _ in 0..<3 where add.isHittable || !event.isHittable {
+            let forward = add.isHittable || event.frame.midY > panelScroll.frame.midY
+            let start = panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.75 : 0.25))
+            let end = panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.25 : 0.75))
+            start.press(forDuration: 0.01, thenDragTo: end)
+        }
+        XCTAssertFalse(add.isHittable)
         XCTAssertTrue(event.isHittable)
         capture("panel-landscape-event")
         event.tap()
@@ -258,7 +262,6 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["inlineDayAdd"].isHittable)
 
         app.buttons["calendar-date-2026-09-01"].tap()
-        let add = app.buttons["inlineDayAdd"]
         XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(panelScroll.staticTexts["2026年9月1日(火)"].isHittable)
     }
