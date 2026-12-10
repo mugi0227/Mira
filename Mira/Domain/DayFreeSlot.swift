@@ -17,21 +17,22 @@ struct DayFreeSlot: Equatable, Sendable {
         workDays: WorkDayResolver = WorkDayResolver(),
         sleepSchedule: SleepSchedule = .standard
     ) {
-        let day = calendar.startOfDay(for: date)
-        let baseIntervals = workDays.intervals(on: day, rules: baseRules, calendar: calendar)
+        let window = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+        let baseIntervals = workDays.intervals(overlapping: window, rules: baseRules, calendar: calendar)
         let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
         let busy = (baseIntervals + events).sorted { $0.start < $1.start }
 
-        var longest: TimeInterval = 0
-        for window in sleepSchedule.wakingIntervals(on: day, calendar: calendar) {
-            var cursor = max(window.start, notBefore ?? window.start)
-            guard cursor < window.end else { continue }
-            for interval in busy where interval.end > cursor && interval.start < window.end {
-                longest = max(longest, interval.start.timeIntervalSince(cursor))
-                cursor = max(cursor, interval.end)
-            }
-            longest = max(longest, window.end.timeIntervalSince(cursor))
+        var cursor = max(window.start, notBefore ?? window.start)
+        guard cursor < window.end else {
+            longestMinutes = 0
+            return
         }
+        var longest: TimeInterval = 0
+        for interval in busy where interval.end > cursor && interval.start < window.end {
+            longest = max(longest, interval.start.timeIntervalSince(cursor))
+            cursor = max(cursor, interval.end)
+        }
+        longest = max(longest, window.end.timeIntervalSince(cursor))
         longestMinutes = Int((longest / 60).rounded(.down))
     }
 

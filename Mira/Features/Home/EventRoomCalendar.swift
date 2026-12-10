@@ -108,8 +108,8 @@ struct EventRoomCalendar: View {
         let today = calendar.startOfDay(for: referenceDate)
         var result: [Date: DayFreeSlot] = [:]
         for date in cells where date >= today {
-            let dayRange = DateInterval(start: date, end: date.addingDays(1, calendar: calendar))
-            let dayItems = items.filter { $0.occupiedInterval.intersects(dayRange) }
+            let wakingWindow = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+            let dayItems = items.filter { $0.occupiedInterval.intersects(wakingWindow) }
             result[date] = DayFreeSlot(
                 date: date,
                 items: dayItems,

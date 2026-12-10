@@ -38,16 +38,13 @@ struct SleepSchedule: Equatable, Sendable {
             && wakeMinute != bedtimeMinute
     }
 
-    func wakingIntervals(on date: Date, calendar: Calendar) -> [DateInterval] {
+    func wakingWindow(on date: Date, calendar: Calendar) -> DateInterval {
         let schedule = isValid ? self : .standard
         let day = calendar.startOfDay(for: date)
-        let tomorrow = day.addingDays(1, calendar: calendar)
+        let bedtimeDay = schedule.bedtimeMinute < schedule.wakeMinute ? day.addingDays(1, calendar: calendar) : day
         let wake = day.setting(hour: schedule.wakeMinute / 60, minute: schedule.wakeMinute % 60, calendar: calendar)
-        let bed = day.setting(hour: schedule.bedtimeMinute / 60, minute: schedule.bedtimeMinute % 60, calendar: calendar)
-        let ranges = schedule.wakeMinute < schedule.bedtimeMinute ? [(wake, bed)] : [(day, bed), (wake, tomorrow)]
-        return ranges.compactMap { start, end in
-            start < end ? DateInterval(start: start, end: end) : nil
-        }
+        let bed = bedtimeDay.setting(hour: schedule.bedtimeMinute / 60, minute: schedule.bedtimeMinute % 60, calendar: calendar)
+        return DateInterval(start: wake, end: max(wake, bed))
     }
 }
 
@@ -79,22 +76,19 @@ struct DayWhitespace: Equatable, Sendable {
     }
 
     init(date: Date, items: [CalendarItemSnapshot], baseRules: [BaseAvailabilityRule], calendar: Calendar = .mira, workDays: WorkDayResolver = WorkDayResolver(), sleepSchedule: SleepSchedule = .standard) {
-        let day = calendar.startOfDay(for: date)
-        let waking = sleepSchedule.wakingIntervals(on: day, calendar: calendar)
-        awakeMinutes = Int(waking.reduce(0) { $0 + $1.duration } / 60)
-        let baseIntervals = workDays.intervals(on: day, rules: baseRules, calendar: calendar)
+        let waking = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+        awakeMinutes = Int(waking.duration / 60)
+        let baseIntervals = workDays.intervals(overlapping: waking, rules: baseRules, calendar: calendar)
         // Buffers are reserved breathing room, so only the actual event time
         // reduces this meter. Margins remain the person's own time.
         let events = items.filter(\.countsAgainstWhitespace).compactMap { item -> DateInterval? in
             guard item.endDate > item.startDate else { return nil }
             return DateInterval(start: item.startDate, end: item.endDate)
         }
-        let intervals = waking.flatMap { window in
-            (baseIntervals + events).compactMap { interval -> DateInterval? in
-                let from = max(window.start, interval.start)
-                let to = min(window.end, interval.end)
-                return to > from ? DateInterval(start: from, end: to) : nil
-            }
+        let intervals = (baseIntervals + events).compactMap { interval -> DateInterval? in
+            let from = max(waking.start, interval.start)
+            let to = min(waking.end, interval.end)
+            return to > from ? DateInterval(start: from, end: to) : nil
         }.sorted { $0.start < $1.start }
         var merged: [DateInterval] = []
         for interval in intervals {

@@ -51,7 +51,23 @@ final class DayFreeSlotTests: XCTestCase {
         XCTAssertFalse(slot.fits(minutes: 180))
         let late = DayFreeSlot(date: day, items: [], baseRules: [],
                                notBefore: TestFixtures.date(day: 2, hour: 23), sleepSchedule: schedule)
-        XCTAssertEqual(late.longestMinutes, 60)
+        XCTAssertEqual(late.longestMinutes, 180)
+    }
+
+    func testAfterMidnightBedtimeAllowsOneContinuousSlotAndCountsNextDayBookings() {
+        let schedule = SleepSchedule(wakeMinute: 7 * 60, bedtimeMinute: 60)
+        let now = TestFixtures.date(day: 2, hour: 22)
+        let empty = DayFreeSlot(date: day, items: [], baseRules: [], notBefore: now, sleepSchedule: schedule)
+        XCTAssertEqual(empty.longestMinutes, 180)
+        XCTAssertTrue(empty.fits(minutes: 180))
+
+        let event = TestFixtures.event(day: 3, hour: 0, duration: 1)
+        let booked = DayFreeSlot(date: day, items: [event], baseRules: [], notBefore: now, sleepSchedule: schedule)
+        XCTAssertEqual(booked.longestMinutes, 120)
+
+        let work = BaseAvailabilityRule(weekday: 5, startMinute: 0, endMinute: 60)
+        let working = DayFreeSlot(date: day, items: [], baseRules: [work], notBefore: now, sleepSchedule: schedule)
+        XCTAssertEqual(working.longestMinutes, 120)
     }
 
     private func measure(_ items: [CalendarItemSnapshot], rules: [BaseAvailabilityRule] = []) -> DayFreeSlot {

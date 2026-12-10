@@ -384,9 +384,12 @@ struct HomeView: View {
         let month = MonthKey(date: store.selectedMonth)
         let days = calendar.range(of: .day, in: .month, for: month.firstDay) ?? 1..<31
         let rules = store.fetchBaseRules()
+        let lastDay = month.firstDay.addingDays(days.upperBound - 2, calendar: calendar)
+        let wakeEnd = store.sleepSchedule.wakingWindow(on: lastDay, calendar: calendar).end
+        let items = store.items.filter { $0.startDate < wakeEnd && $0.endDate > month.firstDay }
         let minutes = days.reduce(0) { total, day in
             let date = calendar.date(byAdding: .day, value: day - 1, to: month.firstDay) ?? month.firstDay
-            return total + DayWhitespace(date: date, items: monthItems, baseRules: rules, workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule).availableMinutes
+            return total + DayWhitespace(date: date, items: items, baseRules: rules, workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule).availableMinutes
         }
         return Button { showWhitespaceExplanation = true } label: {
             HStack(alignment: .firstTextBaseline, spacing: MiraSpacing.sm) {
