@@ -11,6 +11,7 @@ struct EventRoomCalendar: View {
     let items: [CalendarItemSnapshot]
     let baseRules: [BaseAvailabilityRule]
     let workDays: WorkDayResolver
+    let sleepSchedule: SleepSchedule
     let referenceDate: Date
     let weekStartDay: WeekStartDay
     let palette: MiraThemePalette
@@ -28,10 +29,12 @@ struct EventRoomCalendar: View {
         weekStartDay: WeekStartDay,
         palette: MiraThemePalette,
         loadMonth: @escaping (Date) async -> Void = { _ in },
-        workDays: WorkDayResolver = WorkDayResolver()
+        workDays: WorkDayResolver = WorkDayResolver(),
+        sleepSchedule: SleepSchedule = .standard
     ) {
         self.loadMonth = loadMonth
         self.workDays = workDays
+        self.sleepSchedule = sleepSchedule
         _selectedDate = selectedDate
         self.durationMinutes = durationMinutes
         self.items = items
@@ -113,7 +116,8 @@ struct EventRoomCalendar: View {
                 baseRules: baseRules,
                 notBefore: calendar.isDate(date, inSameDayAs: referenceDate) ? referenceDate : nil,
                 calendar: calendar,
-                workDays: workDays
+                workDays: workDays,
+                sleepSchedule: sleepSchedule
             )
         }
         return result

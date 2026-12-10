@@ -284,12 +284,13 @@ final class GrillMeFlowUITests: XCTestCase {
         let tab = app.buttons["設定"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         tab.tap()
-        let work = app.buttons["仕事・学校の時間"].firstMatch
+        let work = app.buttons["baseRulesSettings"].firstMatch
         XCTAssertTrue(work.waitForExistence(timeout: 5))
         scrollUntilHittable(work)
         work.tap()
         let bulk = app.buttons["平日まとめて変更"]
         XCTAssertTrue(bulk.waitForExistence(timeout: 5))
+        scrollUntilHittable(bulk)
         bulk.tap()
         XCTAssertTrue(app.buttons["適用"].waitForExistence(timeout: 5))
         capture("field-01-weekday-editor")

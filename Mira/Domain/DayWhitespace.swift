@@ -21,14 +21,37 @@ enum WhitespaceMeterDirection: String, CaseIterable, Identifiable {
 
     var explanation: String {
         switch self {
-        case .remaining: "日ごとのリングは、7:00〜23:00のうち、予定や基本時間で埋まっていない時間の割合です。予定が増えるほど、リングが減ります。"
-        case .occupied: "日ごとのリングは、7:00〜23:00のうち、予定や基本時間で埋まっている時間の割合です。予定が増えるほど、リングがたまります。"
+        case .remaining: "日ごとのリングは、起きている時間のうち、予定や基本時間で埋まっていない時間の割合です。予定が増えるほど、リングが減ります。"
+        case .occupied: "日ごとのリングは、起きている時間のうち、予定や基本時間で埋まっている時間の割合です。予定が増えるほど、リングがたまります。"
+        }
+    }
+}
+
+struct SleepSchedule: Equatable, Sendable {
+    var wakeMinute: Int
+    var bedtimeMinute: Int
+
+    static let standard = Self(wakeMinute: 7 * 60, bedtimeMinute: 23 * 60)
+
+    var isValid: Bool {
+        (0..<1440).contains(wakeMinute) && (0..<1440).contains(bedtimeMinute)
+            && wakeMinute != bedtimeMinute
+    }
+
+    func wakingIntervals(on date: Date, calendar: Calendar) -> [DateInterval] {
+        let schedule = isValid ? self : .standard
+        let day = calendar.startOfDay(for: date)
+        let tomorrow = day.addingDays(1, calendar: calendar)
+        let wake = day.setting(hour: schedule.wakeMinute / 60, minute: schedule.wakeMinute % 60, calendar: calendar)
+        let bed = day.setting(hour: schedule.bedtimeMinute / 60, minute: schedule.bedtimeMinute % 60, calendar: calendar)
+        let ranges = schedule.wakeMinute < schedule.bedtimeMinute ? [(wake, bed)] : [(day, bed), (wake, tomorrow)]
+        return ranges.compactMap { start, end in
+            start < end ? DateInterval(start: start, end: end) : nil
         }
     }
 }
 
 /// A whole-day feeling of breathing room, not a goal score or a countdown.
-/// Until sleep has its own setting, waking hours are explicitly 07:00–23:00.
 struct DayWhitespace: Equatable, Sendable {
     let availableMinutes: Int
     let awakeMinutes: Int
@@ -55,11 +78,10 @@ struct DayWhitespace: Equatable, Sendable {
         }
     }
 
-    init(date: Date, items: [CalendarItemSnapshot], baseRules: [BaseAvailabilityRule], calendar: Calendar = .mira, workDays: WorkDayResolver = WorkDayResolver()) {
+    init(date: Date, items: [CalendarItemSnapshot], baseRules: [BaseAvailabilityRule], calendar: Calendar = .mira, workDays: WorkDayResolver = WorkDayResolver(), sleepSchedule: SleepSchedule = .standard) {
         let day = calendar.startOfDay(for: date)
-        let start = day.setting(hour: 7, calendar: calendar)
-        let end = day.setting(hour: 23, calendar: calendar)
-        awakeMinutes = Int(end.timeIntervalSince(start) / 60)
+        let waking = sleepSchedule.wakingIntervals(on: day, calendar: calendar)
+        awakeMinutes = Int(waking.reduce(0) { $0 + $1.duration } / 60)
         let baseIntervals = workDays.intervals(on: day, rules: baseRules, calendar: calendar)
         // Buffers are reserved breathing room, so only the actual event time
         // reduces this meter. Margins remain the person's own time.
@@ -67,10 +89,12 @@ struct DayWhitespace: Equatable, Sendable {
             guard item.endDate > item.startDate else { return nil }
             return DateInterval(start: item.startDate, end: item.endDate)
         }
-        let intervals = (baseIntervals + events).compactMap { interval -> DateInterval? in
-            let from = max(start, interval.start)
-            let to = min(end, interval.end)
-            return to > from ? DateInterval(start: from, end: to) : nil
+        let intervals = waking.flatMap { window in
+            (baseIntervals + events).compactMap { interval -> DateInterval? in
+                let from = max(window.start, interval.start)
+                let to = min(window.end, interval.end)
+                return to > from ? DateInterval(start: from, end: to) : nil
+            }
         }.sorted { $0.start < $1.start }
         var merged: [DateInterval] = []
         for interval in intervals {

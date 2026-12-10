@@ -90,6 +90,21 @@ final class DayWhitespaceTests: XCTestCase {
         XCTAssertTrue(old.countsAgainstWhitespace)
     }
 
+    func testCustomHoursClipEventsAndSupportBeingAwakeAfterMidnight() {
+        let day = TestFixtures.date(day: 2)
+        let events = [TestFixtures.event(day: 2, hour: 1, duration: 2),
+                      TestFixtures.event(day: 2, hour: 7, duration: 2),
+                      TestFixtures.event(day: 2, hour: 18, duration: 4)]
+        let early = DayWhitespace(date: day, items: events, baseRules: [],
+                                  sleepSchedule: SleepSchedule(wakeMinute: 8 * 60, bedtimeMinute: 20 * 60))
+        XCTAssertEqual(early.awakeMinutes, 720)
+        XCTAssertEqual(early.availableMinutes, 540)
+        let overnight = DayWhitespace(date: day, items: events, baseRules: [],
+                                      sleepSchedule: SleepSchedule(wakeMinute: 20 * 60, bedtimeMinute: 2 * 60))
+        XCTAssertEqual(overnight.awakeMinutes, 360)
+        XCTAssertEqual(overnight.availableMinutes, 180)
+    }
+
     private func measure(_ items: [CalendarItemSnapshot], rules: [BaseAvailabilityRule] = []) -> DayWhitespace {
         DayWhitespace(date: day, items: items, baseRules: rules)
     }

@@ -13,6 +13,9 @@ struct MarginsView: View {
         ScrollView {
             VStack(spacing: MiraSpacing.lg) {
                 monthPicker
+                if store.currentMonthHasTentativeGoals {
+                    tentativePlanCard
+                }
                 overviewCard
                 automaticPlanCard
                 goalsSection
@@ -53,7 +56,7 @@ struct MarginsView: View {
             GoalEditorSheet(month: store.selectedMonth, palette: palette)
         }
         .sheet(isPresented: $showBaseRulesEditor) {
-            BaseRulesEditorSheet(initialRules: store.fetchBaseRules(), palette: palette)
+            BaseRulesEditorSheet(initialRules: store.fetchBaseRules(), sleepSchedule: store.sleepSchedule, palette: palette)
         }
         .sheet(isPresented: $showRebalanceSheet) {
             RebalanceProposalSheet(palette: palette)
@@ -102,6 +105,27 @@ struct MarginsView: View {
             .accessibilityLabel("次の月")
         }
         .foregroundStyle(palette.accent)
+    }
+
+    private var tentativePlanCard: some View {
+        VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+            Label("仮の余白", systemImage: "calendar.badge.clock")
+                .font(.headline)
+                .foregroundStyle(palette.accent)
+            Text("前の月の目標を引き継いでいます。この月に合うか見直してから確定できます。")
+                .font(.subheadline)
+                .foregroundStyle(palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                store.confirmMarginPlan(for: store.selectedMonth)
+            } label: {
+                Label("この月の目標を確定", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .tint(palette.accent)
+        }
+        .miraCard(palette)
     }
 
     private var overviewCard: some View {
@@ -272,7 +296,7 @@ struct MarginsView: View {
                         .font(.subheadline)
                         .foregroundStyle(palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("タップして曜日ごとに変更")
+                    Text("タップして睡眠・曜日ごとの時間を変更")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
                 }
@@ -289,7 +313,7 @@ struct MarginsView: View {
         }
         .buttonStyle(MiraPressStyle())
         .accessibilityLabel("普段は予定を置かない時間。\(baseRulesSummary)")
-        .accessibilityHint("曜日ごとの時間を編集")
+        .accessibilityHint("睡眠と曜日ごとの時間を編集")
     }
 
     private var futureMonthCard: some View {
@@ -322,7 +346,7 @@ struct MarginsView: View {
     private var baseRulesSummary: String {
         let rules = store.fetchBaseRules()
         guard !rules.isEmpty else {
-            return "設定なし。どの時間にも余白や候補日を提案できます。"
+            return "曜日ごとの設定なし"
         }
 
         let weekdays = Set(rules.map(\.weekday))

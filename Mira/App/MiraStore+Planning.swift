@@ -28,9 +28,10 @@ extension MiraStore {
         }
     }
 
-    func ensurePlan(for month: Date, provisional: Bool = true) {
+    func ensurePlan(for month: Date, provisional showCopyToast: Bool = true) {
         let key = MonthKey(date: month)
         guard !goals.contains(where: { $0.year == key.year && $0.month == key.month }) else { return }
+        let isFuture = key.firstDay > MonthKey(date: now).firstDay
         do {
             let previous = month.addingMonths(-1)
             let previousKey = MonthKey(date: previous)
@@ -43,18 +44,39 @@ extension MiraStore {
                         id: UUID(), year: key.year, month: key.month, kind: goal.kind,
                         targetCount: goal.targetCount, durationHours: goal.durationHours,
                         priority: goal.priority, isEnabled: goal.isEnabled,
-                        customTitle: goal.customTitle, durationMinutes: goal.durationMinutes
+                        customTitle: goal.customTitle, durationMinutes: goal.durationMinutes,
+                        isTentative: isFuture
                     )))
                 }
                 try context.save()
             }
             try refresh()
-            if provisional {
+            if showCopyToast && isFuture && !previousGoals.isEmpty {
                 toast = "前の月と同じ余白を、いったん置いておきました"
             }
         } catch {
             context.rollback()
             toast = "未来月の設定を作れませんでした"
+        }
+    }
+
+    var currentMonthHasTentativeGoals: Bool {
+        let key = MonthKey(date: selectedMonth)
+        return goals.contains { $0.year == key.year && $0.month == key.month && $0.isTentative }
+    }
+
+    func confirmMarginPlan(for month: Date) {
+        let key = MonthKey(date: month)
+        do {
+            let tentative = try context.fetch(FetchDescriptor<MarginGoalEntity>())
+                .filter { $0.year == key.year && $0.month == key.month && $0.isTentative == true }
+            guard !tentative.isEmpty else { return }
+            tentative.forEach { $0.isTentative = false }
+            try context.save()
+            try refresh()
+        } catch {
+            context.rollback()
+            toast = "余白の目標を確定できませんでした"
         }
     }
 

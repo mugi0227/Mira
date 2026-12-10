@@ -147,6 +147,8 @@ extension MiraStore {
             try context.delete(model: PendingInvitationEntity.self)
             try context.delete(model: LoadRuleEntity.self)
             try context.delete(model: BaseRuleEntity.self)
+            settingsEntity?.sleepWakeMinute = nil
+            settingsEntity?.sleepBedtimeMinute = nil
             try clearWorkDayOverrides()
             settingsEntity?.excludeHolidaysFromWorkDays = true
             excludeHolidaysFromWorkDays = true
@@ -180,6 +182,7 @@ extension MiraStore {
             marginComfortLevel = .standard
             weekStartDay = .monday
             whitespaceMeterDirection = .remaining
+            sleepSchedule = .standard
             showsPublicHolidays = false
             calendarDisplayOptions = CalendarDisplayOptions()
             activeSchedulingDraft = nil

@@ -241,7 +241,8 @@ struct NewItemSheet: View {
                     weekStartDay: store.weekStartDay,
                     palette: palette,
                     loadMonth: { await store.refreshDeviceCalendar(around: $0) },
-                    workDays: store.workDayResolver
+                    workDays: store.workDayResolver,
+                    sleepSchedule: store.sleepSchedule
                 )
             } header: {
                 HStack {

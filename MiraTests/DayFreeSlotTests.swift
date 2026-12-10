@@ -43,6 +43,17 @@ final class DayFreeSlotTests: XCTestCase {
         XCTAssertFalse(measure([]).fits(minutes: 0))
     }
 
+    func testCustomOvernightHoursDoNotOfferASlotAcrossSleep() {
+        let schedule = SleepSchedule(wakeMinute: 20 * 60, bedtimeMinute: 2 * 60)
+        let event = TestFixtures.event(day: 2, hour: 22, duration: 2)
+        let slot = DayFreeSlot(date: day, items: [event], baseRules: [], sleepSchedule: schedule)
+        XCTAssertEqual(slot.longestMinutes, 120)
+        XCTAssertFalse(slot.fits(minutes: 180))
+        let late = DayFreeSlot(date: day, items: [], baseRules: [],
+                               notBefore: TestFixtures.date(day: 2, hour: 23), sleepSchedule: schedule)
+        XCTAssertEqual(late.longestMinutes, 60)
+    }
+
     private func measure(_ items: [CalendarItemSnapshot], rules: [BaseAvailabilityRule] = []) -> DayFreeSlot {
         DayFreeSlot(date: day, items: items, baseRules: rules)
     }

@@ -19,6 +19,11 @@ extension MiraStore {
         whitespaceMeterDirection = WhitespaceMeterDirection(rawValue: settingsEntity.whitespaceMeterDirectionRaw ?? "") ?? .remaining
         showsPublicHolidays = settingsEntity.deviceHolidaysEnabled ?? false
         trendSuggestionsEnabled = settingsEntity.trendSuggestionsEnabled ?? true
+        let storedSleep = SleepSchedule(
+            wakeMinute: settingsEntity.sleepWakeMinute ?? SleepSchedule.standard.wakeMinute,
+            bedtimeMinute: settingsEntity.sleepBedtimeMinute ?? SleepSchedule.standard.bedtimeMinute
+        )
+        sleepSchedule = storedSleep.isValid ? storedSleep : .standard
     }
 
     func fetchBaseRules() -> [BaseAvailabilityRule] {
