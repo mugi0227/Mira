@@ -15,6 +15,24 @@ struct DayPanelHeightLimit: Layout {
     }
 }
 
+private struct AgendaScrollViewport: Layout {
+    let rowHeight: CGFloat
+    let rowSpacing: CGFloat
+    let rowLimit: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let idealHeight = CGFloat(rowLimit) * (rowHeight + rowSpacing) - rowSpacing
+        let availableHeight = min(proposal.height ?? idealHeight, idealHeight)
+        let rows = floor((availableHeight + rowSpacing) / (rowHeight + rowSpacing))
+        let height = rows < 1 ? availableHeight : rows * (rowHeight + rowSpacing) - rowSpacing
+        return CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 struct SelectedDayPanel: View {
     let date: Date
     let items: [CalendarItemSnapshot]
@@ -24,10 +42,12 @@ struct SelectedDayPanel: View {
     let onSelectItem: (CalendarItemSnapshot) -> Void
     let workIntervals: [DateInterval]
     let displayOptions: CalendarDisplayOptions
+    @State private var lastRowHeight: CGFloat = 44
+    private let minimumRowHeight: CGFloat = 44
     private let rowSpacing = MiraSpacing.xs
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Text(DateFormatter.mira("yyyy年M月d日(E)").string(from: date))
                     .font(.headline)
@@ -62,12 +82,19 @@ struct SelectedDayPanel: View {
                 ViewThatFits(in: .vertical) {
                     eventRows
                         .fixedSize(horizontal: false, vertical: true)
-                    ScrollView {
-                        eventRows
+                    AgendaScrollViewport(rowHeight: minimumRowHeight, rowSpacing: rowSpacing, rowLimit: limit) {
+                        GeometryReader { viewport in
+                            ScrollView {
+                                eventRows
+                            }
+                            .contentMargins(.bottom, max(0, viewport.size.height - lastRowHeight), for: .scrollContent)
+                            .scrollTargetBehavior(.viewAligned)
+                            .clipped()
+                            .accessibilityIdentifier("selectedDayEventScroll")
+                        }
                     }
-                    .accessibilityIdentifier("selectedDayEventScroll")
                 }
-                .frame(maxHeight: items.count > limit ? CGFloat(limit * 44) + CGFloat(limit - 1) * rowSpacing : nil)
+                .frame(maxHeight: items.count > limit ? CGFloat(limit) * (minimumRowHeight + rowSpacing) - rowSpacing : nil)
                 .id(Calendar.mira.startOfDay(for: date))
             }
 
@@ -85,7 +112,7 @@ struct SelectedDayPanel: View {
         }
         .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
-        .padding(.vertical, MiraSpacing.sm)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
         .overlay {
@@ -174,15 +201,21 @@ struct SelectedDayPanel: View {
                             .frame(maxHeight: .infinity)
                             .accessibilityHidden(true)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: minimumRowHeight)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("inlineDayEvent-\(item.id.uuidString)")
+                .onGeometryChange(for: CGFloat?.self) { geometry in
+                    item.id == items.last?.id ? geometry.size.height : nil
+                } action: { height in
+                    if let height { lastRowHeight = height }
+                }
             }
         }
+        .scrollTargetLayout()
     }
 
     private func workTime(_ interval: DateInterval) -> String {

@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var monthHeaderHeight: CGFloat = 88
     @State private var showWhitespaceExplanation = false
     @State private var topFadeAmount: CGFloat = 0
+    @State private var calendarPosition = ScrollPosition(edge: .top)
     private let scrollFadeHeight: CGFloat = MiraSpacing.lg
 
     private var friendRecipient: ImportantPersonEntity? {
@@ -39,7 +40,7 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 calendarScroll
                 if let date = agendaDate {
-                    DayPanelHeightLimit(maxHeight: viewport.size.height * 0.5) {
+                    DayPanelHeightLimit(maxHeight: viewport.size.height * 0.40) {
                         dayPanel(for: date)
                     }
                     .padding(.horizontal, screenInset)
@@ -124,10 +125,12 @@ struct HomeView: View {
 
     private var calendarScroll: some View {
         GeometryReader { viewport in
+            let fitsMonth = agendaDate != nil
+            let headerGap = fitsMonth ? MiraSpacing.xs : MiraSpacing.lg
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
                 // it, while talking to Mira lives in the tab bar.
-                VStack(spacing: MiraSpacing.lg) {
+                VStack(spacing: headerGap) {
                     monthHeader
                         .padding(.horizontal, screenInset)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
@@ -146,9 +149,12 @@ struct HomeView: View {
                         ),
                         items: store.items,
                         palette: palette,
-                        preferredHeight: palette.isCatSkin
+                        preferredHeight: fitsMonth
+                            ? viewport.size.height - monthHeaderHeight - headerGap - MiraSpacing.xs * 2
+                            : palette.isCatSkin
                             ? viewport.size.height - monthHeaderHeight - MiraSpacing.md - MiraSpacing.lg - scrollFadeHeight - MiraSpacing.xs
                             : nil,
+                        fitsAvailableHeight: fitsMonth,
                         weekStartDay: store.weekStartDay,
                         whitespaceMeterDirection: store.whitespaceMeterDirection,
                         displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
@@ -185,6 +191,7 @@ struct HomeView: View {
                 .padding(.top, MiraSpacing.xs)
                 .padding(.bottom, MiraSpacing.lg)
             }
+            .scrollPosition($calendarPosition)
             .safeAreaPadding(.bottom, palette.isCatSkin || agendaDate != nil ? 0 : 80)
             // A scroll view's layout frame alone does not contain its drawing.
             .scrollClipDisabled()
@@ -672,6 +679,7 @@ struct HomeView: View {
         }
         withAnimation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.78)) {
             openedDate = openedDate.map { Calendar.mira.isDate($0, inSameDayAs: date) } == true ? nil : date
+            if agendaDate != nil { calendarPosition.scrollTo(edge: .top) }
         }
     }
 
