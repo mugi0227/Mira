@@ -283,7 +283,7 @@ struct MonthCalendarGrid: View {
             .overlay {
                 if let whitespace, let meterTime {
                     let fraction = whitespace.fraction(for: whitespaceMeterDirection)
-                    WhitespaceRing(fraction: fraction, palette: palette)
+                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette)
                         .frame(width: 32, height: 32)
                         .opacity(isInDisplayedMonth ? 1 : 0.3)
                         .allowsHitTesting(false)
@@ -479,16 +479,26 @@ struct MonthCalendarGrid: View {
     }
 }
 
-private struct WhitespaceRing: View {
+struct WhitespaceRing: View {
     let fraction: Double
+    let direction: WhitespaceMeterDirection
     let palette: MiraThemePalette
 
     var body: some View {
+        let arc = Self.activeArc(fraction: fraction, direction: direction)
         ZStack {
             Circle().stroke(palette.accent.opacity(0.12), lineWidth: 2.5)
-            Circle().trim(from: 0, to: min(1, max(0, fraction)))
+            Circle().trim(from: arc.lowerBound, to: arc.upperBound)
                 .stroke(palette.accent.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+        }
+    }
+
+    static func activeArc(fraction: Double, direction: WhitespaceMeterDirection) -> ClosedRange<Double> {
+        let fraction = min(1, max(0, fraction))
+        return switch direction {
+        case .remaining: (1 - fraction)...1
+        case .occupied: 0...fraction
         }
     }
 }
