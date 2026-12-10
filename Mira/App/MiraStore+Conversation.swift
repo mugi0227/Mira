@@ -688,13 +688,13 @@ extension MiraStore {
         originalText: String,
         caseEntity: ConversationCaseEntity
     ) {
-        let deadlines = invitationDeadlineDays(in: originalText)
-        let candidates = invitationCandidates(from: interpretation, excludingDays: deadlines)
+        let deadlines = invitationDeadlineMonthDays(in: originalText)
+        let candidates = invitationCandidates(from: interpretation, excluding: deadlines.excluded)
         let invitation = PendingInvitationEntity(
             title: invitationTitle(from: interpretation, originalText: originalText),
             contactName: interpretation.person,
             memo: originalText,
-            replyDeadline: deadlines.min()?.setting(hour: 23, minute: 59),
+            replyDeadline: invitationReplyDeadline(from: deadlines.all, candidates: candidates),
             status: .considering,
             candidates: candidates,
             conversationCaseID: caseEntity.id
@@ -720,34 +720,65 @@ extension MiraStore {
         Task { await refreshInvitationReminder(invitation) }
     }
 
-    /// Dates written as a reply deadline ("12/15までに返事") are not event candidates.
-    private func invitationDeadlineDays(in text: String) -> Set<Date> {
-        let pattern = "(?<!\\d)(\\d{1,2})(?:[/／]|月)(\\d{1,2})日?(?:\\([^)]*\\)|（[^）]*）)?(?:中|の)?まで"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let nsText = text as NSString
+    private static let invitationDatePattern =
+        "(?<!\\d)(\\d{1,2})(?:[/／]|月)(\\d{1,2})日?(?:\\([^)]*\\)|（[^）]*）)?"
+
+    /// Month/day pairs written as a reply deadline ("12/15までに返事", "締切は12/15").
+    /// `excluded` drops a date the text also mentions elsewhere, so it stays an event candidate.
+    private func invitationDeadlineMonthDays(in text: String) -> (all: [DateComponents], excluded: [DateComponents]) {
+        let date = Self.invitationDatePattern
+        let deadlinePatterns = [
+            date + "(?:中|の)?まで(?:に)?[^。\\n！!？?]{0,10}?(?:返事|返信|回答|連絡|教えて|知らせ)",
+            "(?:締切|締め切り|〆切|返事の期限|回答期限)[はがを:：\\s]*" + date
+        ]
+        func monthDays(_ pattern: String) -> [DateComponents] {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let nsText = text as NSString
+            return regex.matches(in: text, range: NSRange(location: 0, length: nsText.length)).compactMap { match in
+                guard let month = Int(nsText.substring(with: match.range(at: 1))),
+                      let day = Int(nsText.substring(with: match.range(at: 2))) else { return nil }
+                return DateComponents(month: month, day: day)
+            }
+        }
+        let deadlines = deadlinePatterns.flatMap(monthDays)
+        let mentions = monthDays(date)
+        let unique = Array(Set(deadlines))
+        let excluded = unique.filter { deadline in
+            mentions.filter { $0 == deadline }.count <= deadlines.filter { $0 == deadline }.count
+        }
+        return (unique, excluded)
+    }
+
+    /// The reply deadline falls before the event: it rolls into next year only
+    /// when the event does too, and a deadline already past is not kept.
+    private func invitationReplyDeadline(
+        from monthDays: [DateComponents],
+        candidates: [CandidateSlotSnapshot]
+    ) -> Date? {
         let calendar = Calendar.mira
         let today = calendar.startOfDay(for: now)
         let year = calendar.component(.year, from: now)
-        let days = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length)).compactMap { match -> Date? in
-            guard let month = Int(nsText.substring(with: match.range(at: 1))),
-                  let day = Int(nsText.substring(with: match.range(at: 2))),
+        let latestEvent = candidates.map(\.startDate).max()
+        let dates = monthDays.compactMap { components -> Date? in
+            guard let month = components.month, let day = components.day,
                   let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
-            return date < today
-                ? calendar.date(from: DateComponents(year: year + 1, month: month, day: day))
-                : date
+            if date >= today { return date }
+            guard let next = calendar.date(from: DateComponents(year: year + 1, month: month, day: day)),
+                  let latestEvent, next <= latestEvent else { return nil }
+            return next
         }
-        return Set(days.map { calendar.startOfDay(for: $0) })
+        return dates.min()?.setting(hour: 23, minute: 59)
     }
 
     private func invitationCandidates(
         from interpretation: ConversationInterpretation,
-        excludingDays deadlines: Set<Date>
+        excluding deadlines: [DateComponents]
     ) -> [CandidateSlotSnapshot] {
         let duration = interpretation.durationBucket ?? .short
         // An exact clock time without any date falls back to today in the
         // interpreter; an invitation without a date stays undated instead.
         let uniqueDays = Array(Set(interpretation.candidateDates.map { Calendar.mira.startOfDay(for: $0) }))
-            .filter { !deadlines.contains($0) }
+            .filter { !deadlines.contains(Calendar.mira.dateComponents([.month, .day], from: $0)) }
             .sorted()
             .prefix(5)
 

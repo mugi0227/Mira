@@ -91,6 +91,31 @@ final class PendingInvitationWorkflowTests: XCTestCase {
         XCTAssertEqual(deadline.day, 10)
     }
 
+    func testPastedInvitationDeadlineNeedsReplyContextAndNeverOutlivesTheEvent() async throws {
+        let store = try makeStore(interpreter: ProductionConversationInterpreter())
+        func capture(_ text: String) async throws -> PendingInvitationEntity {
+            store.quickInputText = text
+            _ = await store.handleConversationInput(text, forcing: .checkInvitation)
+            return try XCTUnwrap(store.pendingInvitations.first { $0.memo == text })
+        }
+        func monthDay(_ date: Date?) throws -> [Int?] {
+            let parts = Calendar.mira.dateComponents([.month, .day], from: try XCTUnwrap(date))
+            return [parts.month, parts.day]
+        }
+
+        let trip = try await capture("9/20から9/22まで旅行しない？")
+        XCTAssertNil(trip.replyDeadline)
+        XCTAssertTrue(try trip.candidates.map { try monthDay($0.startDate) }.contains([9, 22]))
+
+        let sameDay = try await capture("9/20 19時から忘年会。返事は9/20までに教えて！")
+        XCTAssertEqual(try sameDay.candidates.map { try monthDay($0.startDate) }, [[9, 20]])
+        XCTAssertEqual(try monthDay(sameDay.replyDeadline), [9, 20])
+
+        let passed = try await capture("9/20 19時から忘年会。8/30までに返事ちょうだい")
+        XCTAssertEqual(try passed.candidates.map { try monthDay($0.startDate) }, [[9, 20]])
+        XCTAssertNil(passed.replyDeadline)
+    }
+
     private func makeStore(
         interpreter: any ConversationInterpreting = HybridConversationInterpreter()
     ) throws -> MiraStore {
