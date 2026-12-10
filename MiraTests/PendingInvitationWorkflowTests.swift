@@ -114,6 +114,16 @@ final class PendingInvitationWorkflowTests: XCTestCase {
         let passed = try await capture("9/20 19時から忘年会。8/30までに返事ちょうだい")
         XCTAssertEqual(try passed.candidates.map { try monthDay($0.startDate) }, [[9, 20]])
         XCTAssertNil(passed.replyDeadline)
+
+        let attendance = try await capture("9/20に忘年会。出欠は9/15までにお願いします")
+        XCTAssertEqual(try attendance.candidates.map { try monthDay($0.startDate) }, [[9, 20]])
+        XCTAssertEqual(try monthDay(attendance.replyDeadline), [9, 15])
+
+        let undated = try await capture("新年会やるけど来れる？ 1/5までに返事ちょうだい")
+        XCTAssertTrue(undated.candidates.isEmpty)
+        let deadline = try XCTUnwrap(undated.replyDeadline)
+        XCTAssertEqual(Calendar.mira.dateComponents([.month, .day], from: deadline).month, 1)
+        XCTAssertGreaterThan(deadline, store.now)
     }
 
     private func makeStore(

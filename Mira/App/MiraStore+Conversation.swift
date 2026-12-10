@@ -729,19 +729,21 @@ extension MiraStore {
         let date = Self.invitationDatePattern
         let deadlinePatterns = [
             date + "(?:中|の)?まで(?:に)?[^。\\n！!？?]{0,10}?(?:返事|返信|回答|連絡|教えて|知らせ)",
-            "(?:締切|締め切り|〆切|返事の期限|回答期限)[はがを:：\\s]*" + date
+            "(?:締切|締め切り|〆切|返事の期限|回答期限)[はがを:：\\s]*" + date,
+            "(?:出欠|返事|返信|回答|連絡|参加可否)[^。\\n！!？?\\d]{0,8}?" + date + "(?:中|の)?まで"
         ]
-        func monthDays(_ pattern: String) -> [DateComponents] {
+        func monthDays(_ pattern: String) -> [(location: Int, date: DateComponents)] {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
             let nsText = text as NSString
             return regex.matches(in: text, range: NSRange(location: 0, length: nsText.length)).compactMap { match in
                 guard let month = Int(nsText.substring(with: match.range(at: 1))),
                       let day = Int(nsText.substring(with: match.range(at: 2))) else { return nil }
-                return DateComponents(month: month, day: day)
+                return (match.range(at: 1).location, DateComponents(month: month, day: day))
             }
         }
-        let deadlines = deadlinePatterns.flatMap(monthDays)
-        let mentions = monthDays(date)
+        // Keyed by position so a date matched by two deadline patterns counts once.
+        let deadlines = Dictionary(deadlinePatterns.flatMap(monthDays), uniquingKeysWith: { first, _ in first }).map(\.value)
+        let mentions = monthDays(date).map(\.date)
         let unique = Array(Set(deadlines))
         let excluded = unique.filter { deadline in
             mentions.filter { $0 == deadline }.count <= deadlines.filter { $0 == deadline }.count
@@ -750,7 +752,7 @@ extension MiraStore {
     }
 
     /// The reply deadline falls before the event: it rolls into next year only
-    /// when the event does too, and a deadline already past is not kept.
+    /// when the event does too (or has no date yet); otherwise a passed deadline is not kept.
     private func invitationReplyDeadline(
         from monthDays: [DateComponents],
         candidates: [CandidateSlotSnapshot]
@@ -764,7 +766,7 @@ extension MiraStore {
                   let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
             if date >= today { return date }
             guard let next = calendar.date(from: DateComponents(year: year + 1, month: month, day: day)),
-                  let latestEvent, next <= latestEvent else { return nil }
+                  latestEvent.map({ next <= $0 }) ?? true else { return nil }
             return next
         }
         return dates.min()?.setting(hour: 23, minute: 59)
