@@ -1,4 +1,46 @@
 import SwiftUI
+import UIKit
+
+private struct MonthHeaderPan: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onEnded: (CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.isEnabled = isEnabled
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        onEnded(recognizer.translation(in: nil))
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: nil)
+            return abs(velocity.y) > abs(velocity.x)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            guard let scrollView = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return otherGestureRecognizer === scrollView.panGestureRecognizer
+        }
+    }
+}
 
 struct HomeView: View {
     @Environment(MiraStore.self) private var store
@@ -16,12 +58,11 @@ struct HomeView: View {
     @State private var renderedFriendSignature: Int?
     @State private var friendRecipientID: UUID?
     @State private var showFriendImagePreview = false
-    @State private var monthHeaderHeight: CGFloat = 88
     @State private var showWhitespaceExplanation = false
     @State private var showGoalDetails = false
     @State private var suggestedDay: Date?
     @State private var topFadeAmount: CGFloat = 0
-    private let scrollFadeHeight: CGFloat = MiraSpacing.lg
+    private let scrollFadeHeight = MiraLayout.Home.scrollFadeHeight
 
     private var friendRecipient: ImportantPersonEntity? {
         store.importantPeople.first { $0.id == friendRecipientID }
@@ -34,93 +75,86 @@ struct HomeView: View {
     var body: some View {
         let nudge = isFriendView ? nil : store.currentMonthNudge
         VStack(spacing: 0) {
-            GeometryReader { viewport in
-                ScrollView {
-                    // The calendar leads; everything else is secondary and sits below
-                    // it, while talking to Mira lives in the tab bar.
-                    VStack(spacing: MiraSpacing.lg) {
-                        monthHeader(nudge: nudge)
+            ScrollView {
+                // The calendar leads; everything else is secondary and sits below
+                // it, while talking to Mira lives in the tab bar.
+                VStack(spacing: MiraSpacing.lg) {
+                    monthHeader
+                        .padding(.horizontal, screenInset)
+
+                    if isFriendView {
+                        friendViewBanner
                             .padding(.horizontal, screenInset)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
-
-                        if isFriendView {
-                            friendViewBanner
-                                .padding(.horizontal, screenInset)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                        }
-
-                        MonthCalendarGrid(
-                            month: store.selectedMonth,
-                            selectedDate: Binding(
-                                get: { store.selectedDate },
-                                set: { store.selectedDate = $0 }
-                            ),
-                            items: store.items,
-                            palette: palette,
-                            preferredHeight: palette.isCatSkin
-                                ? viewport.size.height - monthHeaderHeight - MiraSpacing.md - MiraSpacing.lg - scrollFadeHeight - MiraSpacing.xs
-                                : nil,
-                            weekStartDay: store.weekStartDay,
-                            whitespaceMeterDirection: store.whitespaceMeterDirection,
-                            displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
-                            showsPublicHolidays: store.showsPublicHolidays,
-                            referenceDate: store.now,
-                            allowsDragging: !isFriendView,
-                            privacyMode: isFriendView,
-                            friendLevel: friendLevel,
-                            baseRules: store.fetchBaseRules(),
-                            openedDate: openedDate,
-                            onAddEvent: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: $0) },
-                            onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: $0) },
-                            workDays: store.workDayResolver,
-                            onMoveItem: { id, date in store.moveItem(id: id, to: date) },
-                            onSelectDate: openDay,
-                            onSelectItem: { item in if !isFriendView { selectedItem = item } }
-                        )
-                        .simultaneousGesture(
-                            monthSwipe(vertical: false),
-                            isEnabled: palette.isCatSkin || !store.calendarDisplayOptions.pagesVertically
-                        )
-                        .padding(.horizontal, palette.isCatSkin ? screenInset : 0)
-
-                        if !isFriendView {
-                            whitespaceSummary
-                                .padding(.horizontal, screenInset)
-
-                            nextStepCard
-                                .padding(.horizontal, screenInset)
-
-                            progressSummary
-                                .padding(.horizontal, screenInset)
-                        }
+                            .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
-                    .padding(.top, MiraSpacing.xs)
-                    .padding(.bottom, MiraSpacing.lg)
-                }
-                .safeAreaPadding(.bottom, palette.isCatSkin ? 0 : 80)
-                // A scroll view's layout frame alone does not contain its drawing.
-                .scrollClipDisabled()
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            colors: [.white.opacity(1 - topFadeAmount), .white],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: scrollFadeHeight)
-                        Color.white
+
+                    MonthCalendarGrid(
+                        month: store.selectedMonth,
+                        selectedDate: Binding(
+                            get: { store.selectedDate },
+                            set: { store.selectedDate = $0 }
+                        ),
+                        items: store.items,
+                        palette: palette,
+                        weekStartDay: store.weekStartDay,
+                        whitespaceMeterDirection: store.whitespaceMeterDirection,
+                        displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
+                        showsPublicHolidays: store.showsPublicHolidays,
+                        referenceDate: store.now,
+                        allowsDragging: !isFriendView,
+                        privacyMode: isFriendView,
+                        friendLevel: friendLevel,
+                        baseRules: store.fetchBaseRules(),
+                        openedDate: openedDate,
+                        onAddEvent: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: $0) },
+                        onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: $0) },
+                        workDays: store.workDayResolver,
+                        onMoveItem: { id, date in store.moveItem(id: id, to: date) },
+                        onSelectDate: openDay,
+                        onSelectItem: { item in if !isFriendView { selectedItem = item } }
+                    )
+                    .simultaneousGesture(
+                        horizontalMonthSwipe,
+                        isEnabled: !store.calendarDisplayOptions.pagesVertically
+                    )
+
+                    if !isFriendView {
+                        whitespaceSummary
+                            .padding(.horizontal, screenInset)
+
+                        nextStepCard
+                            .padding(.horizontal, screenInset)
+
+                        progressSummary
+                            .padding(.horizontal, screenInset)
                     }
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    let offset = geometry.contentOffset.y + geometry.contentInsets.top
-                    return min(1, max(0, offset / MiraSpacing.lg))
-                } action: { _, amount in
-                    topFadeAmount = amount
-                }
-                .accessibilityIdentifier("homeScroll")
+                .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
+                .padding(.top, MiraSpacing.xs)
+                .padding(.bottom, MiraSpacing.lg)
             }
-            .ignoresSafeArea(.container, edges: palette.isCatSkin ? [] : .bottom)
+            .safeAreaPadding(.bottom, MiraLayout.Home.bottomScrollPadding)
+            // A scroll view's layout frame alone does not contain its drawing.
+            .scrollClipDisabled()
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [.white.opacity(1 - topFadeAmount), .white],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: scrollFadeHeight)
+                    Color.white
+                }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                return min(1, max(0, offset / scrollFadeHeight))
+            } action: { _, amount in
+                topFadeAmount = amount
+            }
+            .accessibilityIdentifier("homeScroll")
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         .miraScreenBackground(palette)
         .sheet(isPresented: $showWhitespaceExplanation) {
@@ -153,19 +187,17 @@ struct HomeView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(palette.isCatSkin ? .hidden : .visible, for: .navigationBar)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
-            if !palette.isCatSkin {
-                ToolbarItem(placement: .topBarLeading) {
-                    friendViewButton
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    addMenu
-                }
-                if !isFriendView {
-                    ToolbarItem(placement: .principal) {
-                        goalMeter(nudge: nudge)
-                    }
+            ToolbarItem(placement: .topBarLeading) {
+                friendViewButton
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                addMenu
+            }
+            if !isFriendView {
+                ToolbarItem(placement: .principal) {
+                    goalMeter(nudge: nudge)
                 }
             }
         }
@@ -213,7 +245,7 @@ struct HomeView: View {
         return store.items.filter { $0.startDate < interval.end && $0.endDate > interval.start }
     }
 
-    private var screenInset: CGFloat { MiraSpacing.lg }
+    private var screenInset: CGFloat { MiraLayout.Home.screenInset }
 
     private var nextStepCard: some View {
         VStack(alignment: .leading, spacing: MiraSpacing.sm) {
@@ -282,9 +314,10 @@ struct HomeView: View {
         .foregroundStyle(palette.primaryText)
         .tint(palette.accent)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .miraPeekingCatCard(palette, theme: store.theme, padding: MiraSpacing.sm)
+        .miraCard(palette, padding: MiraSpacing.sm)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("homeNextStepCard")
+        .miraPeekingCatDecoration(palette, theme: store.theme)
     }
 
     private var nextEvent: CalendarItemSnapshot? {
@@ -295,15 +328,6 @@ struct HomeView: View {
     private var nextMargin: CalendarItemSnapshot? {
         store.items.filter { $0.kind == .margin && $0.endDate > store.now }
             .min { $0.startDate < $1.startDate }
-    }
-
-    @ViewBuilder
-    private func monthHeader(nudge: WhitespaceGoalNudge?) -> some View {
-        if palette.isCatSkin {
-            skyMonthHeader(nudge: nudge)
-        } else {
-            standardMonthHeader
-        }
     }
 
     private func goalMeter(nudge: WhitespaceGoalNudge?) -> some View {
@@ -328,14 +352,14 @@ struct HomeView: View {
         selectedDayDestination = DayTimelineDestination(date: suggestedDay)
     }
 
-    private var standardMonthHeader: some View {
+    private var monthHeader: some View {
         let vertical = store.calendarDisplayOptions.pagesVertically
         return HStack {
             Button {
                 changeMonth(by: -1)
             } label: {
                 Image(systemName: vertical ? "chevron.up" : "chevron.left")
-                    .frame(width: 44, height: 44)
+                    .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
             }
             .accessibilityLabel("前の月")
 
@@ -347,22 +371,26 @@ struct HomeView: View {
                 changeMonth(by: 1)
             } label: {
                 Image(systemName: vertical ? "chevron.down" : "chevron.right")
-                    .frame(width: 44, height: 44)
+                    .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
             }
             .accessibilityLabel("次の月")
         }
         .foregroundStyle(palette.accent)
         .contentShape(Rectangle())
-        .highPriorityGesture(monthSwipe(vertical: true), isEnabled: vertical)
+        .gesture(MonthHeaderPan(isEnabled: vertical) { translation in
+            pageMonth(primary: translation.y, secondary: translation.x)
+        })
     }
 
-    private func monthSwipe(vertical: Bool) -> some Gesture {
+    private var horizontalMonthSwipe: some Gesture {
         DragGesture(minimumDistance: 26).onEnded { drag in
-            let primary = vertical ? drag.translation.height : drag.translation.width
-            let secondary = vertical ? drag.translation.width : drag.translation.height
-            guard abs(primary) > 44, abs(primary) > abs(secondary) * 1.5 else { return }
-            changeMonth(by: primary < 0 ? 1 : -1)
+            pageMonth(primary: drag.translation.width, secondary: drag.translation.height)
         }
+    }
+
+    private func pageMonth(primary: CGFloat, secondary: CGFloat) {
+        guard abs(primary) > 44, abs(primary) > abs(secondary) * 1.5 else { return }
+        changeMonth(by: primary < 0 ? 1 : -1)
     }
 
     private var monthHeading: some View {
@@ -377,40 +405,6 @@ struct HomeView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(store.selectedMonth.japaneseMonthTitle + "、" + monthItems.filter { $0.kind == .confirmed }.count.description + "件の予定")
         .accessibilityIdentifier("homeMonthHeading")
-    }
-
-    private func skyMonthHeader(nudge: WhitespaceGoalNudge?) -> some View {
-        VStack(alignment: .leading, spacing: MiraSpacing.xxs) {
-            HStack(alignment: .center, spacing: MiraSpacing.sm) {
-                monthHeading
-                Spacer(minLength: 0)
-                HStack(spacing: MiraSpacing.xs) {
-                    Button { changeMonth(by: -1) } label: {
-                        Image(systemName: "chevron.left").frame(width: 44, height: 48)
-                    }
-                    .accessibilityLabel("前の月")
-                    Button { changeMonth(by: 1) } label: {
-                        Image(systemName: "chevron.right").frame(width: 44, height: 48)
-                    }
-                    .accessibilityLabel("次の月")
-                }
-                .font(.body.weight(.semibold))
-                .background(palette.surface, in: Capsule())
-                .overlay { Capsule().strokeBorder(palette.cardBorder, lineWidth: 1.5) }
-                .shadow(color: palette.shadow, radius: 8, y: 4)
-                addMenu
-            }
-            HStack(alignment: .center) {
-                friendViewButton
-                Spacer(minLength: MiraSpacing.sm)
-                if !isFriendView {
-                    goalMeter(nudge: nudge)
-                }
-            }
-        }
-        .foregroundStyle(palette.accent)
-        .buttonStyle(MiraPressStyle())
-        .padding(.vertical, MiraSpacing.xxs)
     }
 
     private var whitespaceSummary: some View {
@@ -570,16 +564,9 @@ struct HomeView: View {
             }
         } label: {
             Image(systemName: "plus")
-                .font(palette.isCatSkin ? .system(size: 25, weight: .bold, design: .rounded) : .body)
-                .foregroundStyle(palette.isCatSkin ? palette.onAccent : palette.accent)
-                .frame(width: palette.isCatSkin ? 52 : 44, height: palette.isCatSkin ? 52 : 44)
-                .background {
-                    if palette.isCatSkin {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(palette.accent)
-                            .shadow(color: palette.accent.opacity(0.16), radius: 0, y: 4)
-                    }
-                }
+                .font(.body)
+                .foregroundStyle(palette.accent)
+                .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
         }
         .accessibilityLabel("追加メニュー")
     }
@@ -694,7 +681,6 @@ struct HomeView: View {
 
 struct AssistantCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(MiraStore.self) private var store
     let message: AssistantMessage
     let palette: MiraThemePalette
     let action: () -> Void
@@ -702,16 +688,12 @@ struct AssistantCard: View {
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: MiraSpacing.sm)) : AnyLayout(HStackLayout(spacing: MiraSpacing.md))
         layout {
-            if store.theme.isCat {
-                MiraCatView(mood: message.mood, size: 88)
-                    .background(palette.accentSoft.opacity(0.3), in: Circle())
-            } else {
-                Image(systemName: message.mood == .warning ? "exclamationmark.circle.fill" : "leaf.fill")
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(message.mood == .warning ? palette.warning : palette.accent)
-                    .frame(width: 70)
-                    .accessibilityHidden(true)
-            }
+            Image(systemName: message.mood == .warning ? "exclamationmark.circle.fill" : "leaf.fill")
+                .font(.system(size: 34, weight: .medium))
+                .foregroundStyle(message.mood == .warning ? palette.warning : palette.accent)
+                .frame(width: 70)
+                .accessibilityHidden(true)
+                .miraCompanion(palette, mood: message.mood)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(message.title)

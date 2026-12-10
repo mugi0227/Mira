@@ -129,9 +129,9 @@ struct AvailabilityRuleEditor: View {
                     }
                 }
             }
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: palette.cardRadius, style: .continuous))
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: MiraRadius.large, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: palette.cardRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: MiraRadius.large, style: .continuous)
                     .stroke(palette.cardBorder, lineWidth: 1)
             }
         }

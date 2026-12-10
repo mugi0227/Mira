@@ -322,21 +322,15 @@ private struct ThemePreviewCard: View {
                 }
                 VStack(alignment: .leading, spacing: MiraSpacing.sm) {
                     HStack(spacing: MiraSpacing.sm) {
-                        if theme.isCat {
-                            MiraCatArtwork(theme: theme, mood: .relaxed, size: 64)
-                        } else {
-                            Image(systemName: "leaf.circle.fill").font(.system(size: 48)).foregroundStyle(palette.accent).frame(width: 64)
-                        }
+                        Image(systemName: "leaf.circle.fill")
+                            .font(.system(size: 48))
+                            .foregroundStyle(palette.accent)
+                            .frame(width: 64)
+                            .miraCompanion(palette, mood: .relaxed)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(theme.isCat ? "いい感じです" : "今月はいいバランスです").font(.headline)
                             Text("予定も余白も、ちゃんと居場所があります。")
                                 .font(.caption).foregroundStyle(palette.secondaryText)
-                        }
-                    }
-                    if palette.isCatSkin {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 6) { previewChips }
-                            VStack(alignment: .leading, spacing: 6) { previewChips }
                         }
                     }
                 }
@@ -344,7 +338,7 @@ private struct ThemePreviewCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     if palette.isCatSkin {
-                        RoundedRectangle(cornerRadius: MiraRadius.medium)
+                        RoundedRectangle(cornerRadius: MiraRadius.small)
                             .fill(palette.backgroundGradient)
                     } else {
                         RoundedRectangle(cornerRadius: MiraRadius.small)
@@ -360,22 +354,6 @@ private struct ThemePreviewCard: View {
         .accessibilityLabel("\(theme.displayName)スキン" + (selected ? "、選択中" : ""))
     }
 
-    private var previewChips: some View {
-        Group {
-            previewChip("休息", symbol: "moon.stars.fill", color: palette.rest)
-            previewChip("読書", symbol: "book.closed.fill", color: palette.reading)
-            previewChip("大切な時間", symbol: "heart.fill", color: palette.important)
-        }
-    }
-
-    private func previewChip(_ title: String, symbol: String, color: Color) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(palette.primaryText)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(color, in: Capsule())
-    }
 }
 
 private struct AIStatusView: View {
@@ -385,11 +363,10 @@ private struct AIStatusView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: MiraSpacing.lg) {
-                if store.theme.isCat {
-                    MiraCatView(mood: .thinking, size: 108)
-                } else {
-                    Image(systemName: "brain.head.profile").font(.system(size: 68)).foregroundStyle(palette.accent)
-                }
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 68))
+                    .foregroundStyle(palette.accent)
+                    .miraCompanion(palette, mood: .thinking)
                 VStack(spacing: MiraSpacing.xs) {
                     Text(store.aiStatus).font(.title2.bold()).foregroundStyle(palette.primaryText)
                     Text("対応端末では、Appleのオンデバイスモデルが雑な入力を構造化し、予定タイトルの負荷も分類します。")

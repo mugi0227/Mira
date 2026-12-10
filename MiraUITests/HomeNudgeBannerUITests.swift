@@ -11,9 +11,6 @@ final class HomeNudgeBannerUITests: XCTestCase {
         launch(theme: "softMinimal")
         assertBannerPlacement()
         let initialCalendarTop = element("monthCalendar").frame.minY
-        let heading = element("homeMonthHeading")
-        XCTAssertLessThanOrEqual(banner.frame.maxY, heading.frame.minY)
-        XCTAssertEqual(banner.frame.midX, app.frame.midX, accuracy: 12)
         capture("home-ring-soft-minimal")
 
         banner.tap()
@@ -62,7 +59,6 @@ final class HomeNudgeBannerUITests: XCTestCase {
     func testOneLineCatBanner() {
         launch(theme: "onelineCat")
         assertBannerPlacement()
-        XCTAssertEqual(banner.frame.midY, app.buttons["friendViewToggle"].frame.midY, accuracy: 2)
         capture("home-ring-oneline-cat")
         banner.tap()
         XCTAssertTrue(app.navigationBars["余白の達成状況"].waitForExistence(timeout: 5))
@@ -84,6 +80,9 @@ final class HomeNudgeBannerUITests: XCTestCase {
         let calendar = element("monthCalendar")
         XCTAssertTrue(heading.exists)
         XCTAssertTrue(calendar.exists)
+        XCTAssertEqual(banner.frame.midX, app.frame.midX, accuracy: 12)
+        XCTAssertLessThanOrEqual(banner.frame.maxY, heading.frame.minY)
+        XCTAssertEqual(banner.frame.midY, app.buttons["friendViewToggle"].frame.midY, accuracy: 2)
         XCTAssertLessThanOrEqual(banner.frame.maxY, calendar.frame.minY)
         XCTAssertTrue(hasWarning)
     }

@@ -1,5 +1,22 @@
 import SwiftUI
 
+extension View {
+    func miraCompanion(_ palette: MiraThemePalette, mood: CatMood) -> some View {
+        opacity(palette.isCatSkin ? 0 : 1)
+            .accessibilityHidden(palette.isCatSkin)
+            .overlay {
+                if palette.isCatSkin {
+                    GeometryReader { geometry in
+                        MiraCatArtwork(theme: palette.kind, mood: mood,
+                                       size: min(geometry.size.width, geometry.size.height))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 struct MiraCatView: View {
     @Environment(MiraStore.self) private var store
     let mood: CatMood
