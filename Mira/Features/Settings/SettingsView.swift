@@ -137,10 +137,20 @@ struct SettingsView: View {
                         tint: palette.success
                     )
                 }
+                Picker("ホームのひとこと目安", selection: Binding(
+                    get: { store.marginNudgeThreshold },
+                    set: { store.setMarginNudgeThreshold($0) }
+                )) {
+                    ForEach(MarginNudgeThreshold.allCases) { threshold in
+                        Text(threshold.title).tag(threshold)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("marginNudgeThresholdPicker")
             } header: {
                 Text("余白の設計")
             } footer: {
-                Text("予定負荷を見て必要な休息量を自動計算します。少なめ・ふつう・多めから調整できます。")
+                Text("予定負荷を見て必要な休息量を自動計算します。ホームのひとことは、余白目標の残り回数に対して入れられる枠が少なくなった月に表示します。")
             }
             .listRowBackground(palette.surface)
 

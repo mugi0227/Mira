@@ -359,21 +359,7 @@ extension MiraStore {
 
     func progress(for goal: MarginGoalSnapshot) -> (current: Int, target: Int) {
         let key = MonthKey(year: goal.year, month: goal.month)
-        let current: Int
-        if goal.kind == .importantPeople {
-            current = items.filter { ($0.kind != .confirmed || $0.countsAgainstWhitespace) && $0.isImportantTime && key.interval.contains($0.startDate) }.count
-        } else if goal.kind == .freeEvening {
-            let engine = FreeEveningEngine()
-            let days = daysInMonth(key.firstDay)
-            current = Int(days.reduce(0.0) { total, date in
-                total + engine.value(for: date, items: items.filter { Calendar.mira.isDate($0.startDate, inSameDayAs: date) })
-            }.rounded(.down))
-        } else {
-            current = items.filter {
-                goal.matches($0) && key.interval.contains($0.startDate)
-            }.count
-        }
-        return (current, goal.targetCount)
+        return (goal.achievedCount(in: key.interval, items: items, calendar: .mira), goal.targetCount)
     }
 
     func updateGoal(_ goal: MarginGoalSnapshot, target: Int, durationMinutes: Int? = nil, title: String? = nil) {

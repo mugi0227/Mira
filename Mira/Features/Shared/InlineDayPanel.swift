@@ -28,6 +28,9 @@ struct SelectedDayPanel: View {
     let onSelectItem: (CalendarItemSnapshot) -> Void
     let workIntervals: [DateInterval]
     let displayOptions: CalendarDisplayOptions
+    let tentatives: [CalendarTentativeEntry]
+    let referenceDate: Date
+    let onSelectTentative: (CalendarTentativeEntry) -> Void
     @State private var lastRowHeight: CGFloat = 44
     private let minimumRowHeight: CGFloat = 44
     private let rowSpacing = MiraSpacing.xs
@@ -73,8 +76,8 @@ struct SelectedDayPanel: View {
 
             InlineWorkDayRow(date: date, hours: workIntervals.map(workTime).joined(separator: "、"), palette: palette)
 
-            if scrollsAsOne && !items.isEmpty {
-                eventRows
+            if scrollsAsOne && (!items.isEmpty || !tentatives.isEmpty) {
+                agendaRows
             } else {
                 agenda
                     .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -88,7 +91,7 @@ struct SelectedDayPanel: View {
 
     @ViewBuilder
     private var agenda: some View {
-        if items.isEmpty {
+        if items.isEmpty && tentatives.isEmpty {
             if workIntervals.isEmpty {
                 Text("予定なし。ゆっくり過ごせる一日です。")
                     .font(.subheadline)
@@ -101,12 +104,12 @@ struct SelectedDayPanel: View {
         } else {
             let limit = displayOptions.agendaHeight
             ViewThatFits(in: .vertical) {
-                eventRows
+                agendaRows
                     .fixedSize(horizontal: false, vertical: true)
                 AgendaScrollViewport(rowHeight: minimumRowHeight, rowSpacing: rowSpacing, rowLimit: limit) {
                     GeometryReader { viewport in
                         ScrollView {
-                            eventRows
+                            agendaRows
                         }
                         .contentMargins(.bottom, max(0, viewport.size.height - lastRowHeight), for: .scrollContent)
                         .scrollTargetBehavior(.viewAligned)
@@ -117,6 +120,17 @@ struct SelectedDayPanel: View {
             }
             .frame(maxHeight: items.count > limit ? CGFloat(limit) * (minimumRowHeight + rowSpacing) - rowSpacing : nil)
             .id(Calendar.mira.startOfDay(for: date))
+        }
+    }
+
+    private var agendaRows: some View {
+        VStack(alignment: .leading, spacing: rowSpacing) {
+            if !items.isEmpty {
+                eventRows
+            }
+            CalendarTentativeSection(
+                entries: tentatives, palette: palette, referenceDate: referenceDate, onSelect: onSelectTentative
+            )
         }
     }
 

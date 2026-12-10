@@ -14,13 +14,8 @@ struct DemoClock: MiraClock {
     let now: Date
     var calendar: Calendar { .mira }
 
-    static let standard: DemoClock = {
-        var components = DateComponents()
-        components.year = 2026
-        components.month = 9
-        components.day = 1
-        components.hour = 10
-        components.timeZone = TimeZone(identifier: "Asia/Tokyo")
+    static var standard: DemoClock {
+        let components = DateComponents(year: 2026, month: 9, day: 1, hour: 10)
         return DemoClock(now: Calendar.mira.date(from: components) ?? .now)
-    }()
+    }
 }

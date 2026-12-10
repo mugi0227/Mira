@@ -26,6 +26,8 @@ struct MonthCalendarGrid: View {
     var onMoveItem: ((UUID, Date) -> Void)?
     var onSelectDate: ((Date) -> Void)?
     var onSelectItem: ((CalendarItemSnapshot) -> Void)?
+    var tentativesByDay: [Date: [CalendarTentativeEntry]] = [:]
+    var onSelectTentative: (CalendarTentativeEntry) -> Void = { _ in }
 
     private var calendar: Calendar {
         var value = Calendar.mira
@@ -184,9 +186,22 @@ struct MonthCalendarGrid: View {
             }
     }
 
+    private func tentativesForDay(_ date: Date) -> [CalendarTentativeEntry] {
+        privacyMode ? [] : tentativesByDay[calendar.startOfDay(for: date), default: []]
+    }
+
+    static func previewCounts(
+        events: Int, tentatives: Int, limit: Int
+    ) -> (events: Int, tentatives: Int, hidden: Int) {
+        let shownEvents = min(events, limit)
+        let shownTentatives = min(tentatives, limit - shownEvents)
+        return (shownEvents, shownTentatives, events + tentatives - shownEvents - shownTentatives)
+    }
+
     @ViewBuilder
     private func dayCell(_ date: Date, index: Int, cellHeight: CGFloat) -> some View {
         let dayItems = itemsForDay(date)
+        let tentatives = tentativesForDay(date)
         let whitespace = privacyMode ? nil : DayWhitespace(date: date, items: items, baseRules: baseRules, calendar: calendar, workDays: workDays)
         let meterTime = whitespace.map { "\(whitespaceMeterDirection.timeLabel) \($0.durationText(for: whitespaceMeterDirection))" }
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
@@ -210,6 +225,13 @@ struct MonthCalendarGrid: View {
         } else {
             isCompact ? (holiday == nil ? 1 : 0) : (holiday == nil ? 2 : 1)
         }
+        let canReplaceOverflowWithTentative = !isCompact && holiday == nil
+            && dayItems.count <= 1 && dayItems.count + tentatives.count == visibleItemLimit + 1
+        let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
+        let preview = Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
+        let visibleEvents = dayItems.prefix(preview.events)
+        let visibleTentatives = tentatives.prefix(preview.tentatives)
+        let hiddenCount = preview.hidden
 
         VStack(alignment: .leading, spacing: 2) {
             if showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
@@ -318,7 +340,7 @@ struct MonthCalendarGrid: View {
                         }
                     }
                 } else {
-                    ForEach(dayItems.prefix(visibleItemLimit)) { item in
+                    ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
                             CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight)
@@ -335,11 +357,17 @@ struct MonthCalendarGrid: View {
                         .padding(.horizontal, startTime == nil ? 0 : Metrics.timedChipInset - dayInset)
                     }
 
-                    if dayItems.count > visibleItemLimit {
+                    ForEach(visibleTentatives) { entry in
+                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true) {
+                            onSelectTentative(entry)
+                        }
+                    }
+
+                    if hiddenCount > 0 {
                         Button {
                             select(date)
                         } label: {
-                            Text("ほか \(dayItems.count - visibleItemLimit)件")
+                            Text("ほか \(hiddenCount)件")
                                 .font(.system(size: 8, weight: .semibold, design: .rounded))
                                 .foregroundStyle(palette.secondaryText)
                                 .frame(maxWidth: .infinity, minHeight: fitsAvailableHeight ? 11 : 14, alignment: .leading)
@@ -347,7 +375,7 @@ struct MonthCalendarGrid: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("ほか\(dayItems.count - visibleItemLimit)件の予定を表示")
+                        .accessibilityLabel("ほか\(hiddenCount)件の予定を表示")
                         .accessibilityHint("この日の予定をすべて開く")
                         .accessibilityIdentifier("calendar-overflow-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
                     }

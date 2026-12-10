@@ -2,6 +2,19 @@ import XCTest
 @testable import Mira
 
 final class CalendarDisplayOptionsTests: XCTestCase {
+    @MainActor
+    func testMonthPreviewGivesRealEventsFirstClaimOnEverySlot() {
+        let dense = MonthCalendarGrid.previewCounts(events: 2, tentatives: 1, limit: 2)
+        XCTAssertEqual(dense.events, 2)
+        XCTAssertEqual(dense.tentatives, 0)
+        XCTAssertEqual(dense.hidden, 1)
+
+        let hasRoom = MonthCalendarGrid.previewCounts(events: 1, tentatives: 2, limit: 2)
+        XCTAssertEqual(hasRoom.events, 1)
+        XCTAssertEqual(hasRoom.tentatives, 1)
+        XCTAssertEqual(hasRoom.hidden, 1)
+    }
+
     func testRokuyoUsesLunarMonthAndDayInTokyo() throws {
         let newYear = try date("2026-02-17")
         XCTAssertEqual(CalendarDisplayOptions.rokuyo(for: newYear), "先勝")

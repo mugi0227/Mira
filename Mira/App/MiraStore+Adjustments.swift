@@ -221,9 +221,16 @@ extension MiraStore {
         )
     }
 
+    func invitationCandidate(_ invitation: PendingInvitationEntity, candidateID: UUID?) -> CandidateSlotSnapshot? {
+        let candidates = invitation.candidates
+        guard let candidateID else { return candidates.first }
+        return candidates.first { $0.id == candidateID && $0.status == .held }
+    }
+
     @discardableResult
     func acceptPending(
         _ invitation: PendingInvitationEntity,
+        candidateID: UUID? = nil,
         approvedEvent event: CalendarItemSnapshot,
         reviewContext: ScheduleReviewContext,
         resolution: ImpactResolution,
@@ -232,7 +239,7 @@ extension MiraStore {
         do { try refresh() } catch { return false }
         guard invitation.status == .considering,
               invitation.title == event.title,
-              let candidate = invitation.candidates.first,
+              let candidate = invitationCandidate(invitation, candidateID: candidateID),
               candidate.startDate == event.startDate,
               candidate.endDate == event.endDate,
               reviewContext == scheduleReviewContext() else {
