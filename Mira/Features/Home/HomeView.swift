@@ -30,15 +30,21 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let nudge = isFriendView ? nil : store.currentMonthNudge
         VStack(spacing: 0) {
             GeometryReader { viewport in
                 ScrollView {
                     // The calendar leads; everything else is secondary and sits below
                     // it, while talking to Mira lives in the tab bar.
                     VStack(spacing: MiraSpacing.lg) {
-                        monthHeader
-                            .padding(.horizontal, screenInset)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
+                        VStack(spacing: MiraSpacing.sm) {
+                            monthHeader
+                            if let nudge {
+                                HomeWhitespaceNudgeBanner(nudge: nudge, palette: palette)
+                            }
+                        }
+                        .padding(.horizontal, screenInset)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
 
                         if isFriendView {
                             friendViewBanner

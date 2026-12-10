@@ -1,0 +1,88 @@
+import XCTest
+@testable import Mira
+
+final class WhitespaceGoalNudgeTests: XCTestCase {
+    func testDefaultThresholdNudgesAtTwoChancesButNotThree() {
+        XCTAssertNil(evaluate(hour: 20, goals: [goal()]))
+        let nudge = evaluate(hour: 21, goals: [goal()])
+        XCTAssertEqual(nudge?.remainingNeeded, 1)
+        XCTAssertEqual(nudge?.availableChances, 2)
+        XCTAssertEqual(nudge?.isCombinedTightness, false)
+    }
+
+    func testGoalsCompeteForTheSameSlotsEvenWhenIndividuallyComfortable() {
+        let goals = [goal(.rest), goal(.reading)]
+        XCTAssertNil(evaluate(hour: 19, goals: [goals[0]]))
+        XCTAssertNil(evaluate(hour: 19, goals: [goals[1]]))
+        XCTAssertEqual(evaluate(hour: 19, goals: goals)?.isCombinedTightness, true)
+        XCTAssertNil(evaluate(hour: 17, goals: goals))
+    }
+
+    func testMixedDurationsRequireTheirOwnContiguousBlocks() {
+        let long = goal(.rest, duration: 120)
+        let short = goal(.reading, duration: 60)
+        XCTAssertNil(evaluate(hour: 17, goals: [long]))
+        XCTAssertNil(evaluate(hour: 17, goals: [short]))
+        XCTAssertEqual(evaluate(hour: 17, goals: [long, short])?.isCombinedTightness, true)
+
+        let split = TestFixtures.event(day: 30, hour: 21, duration: 1)
+        XCTAssertEqual(evaluate(hour: 20, items: [split], goals: [long])?.availableChances, 0)
+    }
+
+    func testPastMonthAndNoRemainingGoalsAreQuiet() {
+        XCTAssertNil(evaluate(hour: 22, month: TestFixtures.date(2026, 8, 1), goals: [goal()]))
+        XCTAssertNil(evaluate(hour: 22, goals: []))
+        var disabled = goal(.reading)
+        disabled.isEnabled = false
+        let placed = TestFixtures.event(day: 30, hour: 20, duration: 1, kind: .margin, marginKind: .rest)
+        XCTAssertNil(evaluate(hour: 22, items: [placed], goals: [disabled, goal()]))
+    }
+
+    func testThresholdCanBeDisabledOrChanged() {
+        XCTAssertNil(evaluate(hour: 22, goals: [goal()], threshold: .off))
+        XCTAssertNil(evaluate(hour: 21, goals: [goal()], threshold: .tight))
+        XCTAssertNotNil(evaluate(hour: 22, goals: [goal()], threshold: .tight))
+        XCTAssertNotNil(evaluate(hour: 20, goals: [goal()], threshold: .relaxed))
+    }
+
+    func testRemainingWorkHoursBuffersAndPlacedMarginsBlockChances() {
+        let work = BaseAvailabilityRule(weekday: 4, startMinute: 19 * 60, endMinute: 20 * 60)
+        let placed = TestFixtures.event(day: 30, hour: 20, duration: 1, kind: .margin, marginKind: .rest)
+        var appointment = TestFixtures.event(day: 30, hour: 22, duration: 1)
+        appointment.bufferBeforeMinutes = 20
+        let nudge = evaluate(hour: 19, items: [placed, appointment], goals: [goal(.rest, target: 2)], rules: [work])
+        XCTAssertEqual(nudge?.remainingNeeded, 1)
+        XCTAssertEqual(nudge?.availableChances, 0)
+    }
+
+    func testImportantPeopleMentionOnlyTargetsWithoutEnoughNamedPlans() {
+        var appointment = TestFixtures.event(day: 29, hour: 12, duration: 1)
+        appointment.title = "はるとランチ"
+        appointment.isImportantTime = true
+        let nudge = evaluate(hour: 22, items: [appointment], goals: [goal(.importantPeople, target: 2)],
+                             importantPeople: [("はる", 1), ("ゆき", 1)])
+        XCTAssertEqual(nudge?.highlightedGoalKind, .importantPeople)
+        XCTAssertEqual(nudge?.message, "「ゆき」さんとの予定、そろそろ入れておきますか？")
+        XCTAssertEqual(nudge?.remainingNeeded, 1)
+    }
+
+    private func evaluate(
+        hour: Int,
+        month: Date = TestFixtures.date(day: 1),
+        items: [CalendarItemSnapshot] = [],
+        goals: [MarginGoalSnapshot],
+        importantPeople: [(name: String, monthlyTarget: Int)] = [],
+        rules: [BaseAvailabilityRule] = [],
+        threshold: MarginNudgeThreshold = .standard
+    ) -> WhitespaceGoalNudge? {
+        WhitespaceGoalNudgeEvaluator(workDays: WorkDayResolver(excludeHolidays: false)).evaluate(
+            month: month, now: TestFixtures.date(day: 30, hour: hour), items: items, goals: goals,
+            importantPeople: importantPeople, baseRules: rules, threshold: threshold
+        )
+    }
+
+    private func goal(_ kind: MarginKind = .rest, target: Int = 1, duration: Int = 60) -> MarginGoalSnapshot {
+        MarginGoalSnapshot(id: UUID(), year: 2026, month: 9, kind: kind, targetCount: target,
+                           durationHours: 1, priority: kind.defaultPriority, isEnabled: true, durationMinutes: duration)
+    }
+}

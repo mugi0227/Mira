@@ -16,31 +16,42 @@ struct DayFreeSlot: Equatable, Sendable {
         calendar: Calendar = .mira,
         workDays: WorkDayResolver = WorkDayResolver()
     ) {
+        let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
+        longestMinutes = Self.freeMinutes(
+            on: date, occupied: events, baseRules: baseRules,
+            notBefore: notBefore, calendar: calendar, workDays: workDays
+        ).max() ?? 0
+    }
+
+    static func freeMinutes(
+        on date: Date,
+        occupied: [DateInterval],
+        baseRules: [BaseAvailabilityRule],
+        notBefore: Date?,
+        calendar: Calendar,
+        workDays: WorkDayResolver
+    ) -> [Int] {
         let day = calendar.startOfDay(for: date)
         let awakeStart = day.setting(hour: 7, calendar: calendar)
         let end = day.setting(hour: 23, calendar: calendar)
         let start = max(awakeStart, notBefore ?? awakeStart)
-        guard end > start else {
-            longestMinutes = 0
-            return
-        }
+        guard end > start else { return [] }
 
         let baseIntervals = workDays.intervals(on: day, rules: baseRules, calendar: calendar)
-        let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
-        let busy = (baseIntervals + events).compactMap { interval -> DateInterval? in
+        let busy = (baseIntervals + occupied).compactMap { interval -> DateInterval? in
             let from = max(start, interval.start)
             let to = min(end, interval.end)
             return to > from ? DateInterval(start: from, end: to) : nil
         }.sorted { $0.start < $1.start }
 
         var cursor = start
-        var longest: TimeInterval = 0
+        var minutes: [Int] = []
         for interval in busy {
-            if interval.start > cursor { longest = max(longest, interval.start.timeIntervalSince(cursor)) }
+            if interval.start > cursor { minutes.append(Int(interval.start.timeIntervalSince(cursor) / 60)) }
             cursor = max(cursor, interval.end)
         }
-        longest = max(longest, end.timeIntervalSince(cursor))
-        longestMinutes = Int((longest / 60).rounded(.down))
+        if end > cursor { minutes.append(Int(end.timeIntervalSince(cursor) / 60)) }
+        return minutes
     }
 
     func fits(minutes: Int) -> Bool {
