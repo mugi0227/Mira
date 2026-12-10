@@ -223,7 +223,17 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.buttons["calendar-date-2026-09-09"].frame.minY - day.frame.minY, expandedRowHeight, accuracy: 2)
         app.buttons["calendar-date-2026-09-03"].tap()
-        element("workDayToggle").tap()
+        let toggle = element("workDayToggle")
+        XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オン")
+        toggle.tap()
+        let switchedOff = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            toggle.value as? String == "オフ"
+        }, object: nil)
+        if XCTWaiter.wait(for: [switchedOff], timeout: 2) == .timedOut, toggle.value as? String == "オン" {
+            XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            if toggle.value as? String == "オン" { toggle.tap() }
+        }
         XCTAssertTrue(element("inlineDayEmpty").waitForExistence(timeout: 5))
         XCTAssertEqual(element("workDayToggle").value as? String, "オフ")
         capture("panel-empty")
