@@ -13,7 +13,7 @@ final class ConfirmedAdjustmentUITests: XCTestCase {
             XCTAssertTrue(start.waitForExistence(timeout: 3))
             start.tap()
         }
-        let tab = app.buttons["miraTab-adjustments"]
+        let tab = app.tabBars.buttons["調整"]
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         let picker = app.segmentedControls.firstMatch

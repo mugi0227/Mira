@@ -1,14 +1,13 @@
 import SwiftUI
 
 struct MonthCalendarGrid: View {
+    private typealias Metrics = MiraLayout.MonthCalendar
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let month: Date
     @Binding var selectedDate: Date
     let items: [CalendarItemSnapshot]
     let palette: MiraThemePalette
-    /// Home can use spare space within day cells to keep the whole month in
-    /// view. Dense/small screens still scroll rather than shrinking text.
-    var preferredHeight: CGFloat? = nil
     var weekStartDay: WeekStartDay = .monday
     var whitespaceMeterDirection: WhitespaceMeterDirection = .remaining
     var displayOptions: CalendarDisplayOptions? = nil
@@ -47,17 +46,17 @@ struct MonthCalendarGrid: View {
                     Text(symbol)
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(weekdayColor(for: index))
-                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 30)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: Metrics.weekdayHeight)
                         .overlay(alignment: .trailing) {
-                            if !palette.isCatSkin && index < weekStartDay.weekdaySymbols.count - 1 {
-                                gridLine.frame(width: 0.5)
+                            if index < weekStartDay.weekdaySymbols.count - 1 {
+                                gridLine.frame(width: Metrics.dividerThickness)
                             }
                         }
                 }
             }
-            .background(palette.isCatSkin ? palette.elevatedSurface.opacity(0.7) : palette.background)
+            .background(palette.calendarHeader)
 
-            if !palette.isCatSkin { gridLine.frame(height: 0.5) }
+            gridLine.frame(height: Metrics.dividerThickness)
 
             let days = cells
             let cellHeight = rowHeight(dayCount: days.count)
@@ -108,17 +107,8 @@ struct MonthCalendarGrid: View {
         }
         // Inset the entire grid rather than every cell so all seven columns
         // stay aligned, including the leading/trailing days near the corners.
-        .padding(.horizontal, palette.isCatSkin ? MiraSpacing.lg : (privacyMode ? 0 : 6))
-        .padding(.top, palette.isCatSkin ? MiraSpacing.lg : 0)
-        .padding(.bottom, palette.isCatSkin ? MiraSpacing.lg : 0)
-        .background(palette.surface.opacity(palette.isCatSkin ? 1 : 0.42))
-        .clipShape(RoundedRectangle(cornerRadius: palette.isCatSkin ? MiraRadius.large : 0, style: .continuous))
-        .overlay {
-            if palette.isCatSkin {
-                RoundedRectangle(cornerRadius: MiraRadius.large, style: .continuous)
-                    .strokeBorder(palette.cardBorder, lineWidth: 2)
-            }
-        }
+        .padding(.horizontal, privacyMode ? 0 : Metrics.horizontalInset)
+        .background(palette.calendarSurface)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("monthCalendar")
     }
@@ -126,12 +116,7 @@ struct MonthCalendarGrid: View {
     private var friendTitlePreviewLimit: Int {
         // Preserve the preview count from the original single-line layout,
         // before adding height for legible time/title pairs.
-        var height: CGFloat = cells.count > 35 ? 88 : 104
-        if palette.isCatSkin, let preferredHeight {
-            let chrome = 30 + MiraSpacing.lg * 2
-            height = min(height, (preferredHeight - chrome) / CGFloat(cells.count / 7))
-        }
-        return height < 100 ? 2 : 3
+        Metrics.rowHeight(dayCount: cells.count) < Metrics.friendTitlePreviewBreakpoint ? 2 : 3
     }
 
     private func friendBusyDayPanel(_ date: Date) -> some View {
@@ -158,25 +143,8 @@ struct MonthCalendarGrid: View {
         let hasPairedPreviews = privacyMode && friendLevel == .titles
         // Each time/title pair can use three fixed-size lines, without
         // reducing the original two or three previews to make room.
-        let pairedRowHeight = CGFloat(friendTitlePreviewLimit) * 40 + 44
-        let regular: CGFloat = (hasPairedPreviews ? pairedRowHeight : (dayCount > 35 ? 88 : 104)) + rokuyoHeight
-        guard palette.isCatSkin, let preferredHeight else { return regular }
-        let chrome = 30 + MiraSpacing.lg * 2
-        let hasOverflow = cells.contains { date in
-            let count = items.filter { $0.overlapsDay(date, calendar: calendar) }.count
-            let hasHoliday = showsPublicHolidays && JapanesePublicHolidays.isHoliday(date, calendar: calendar)
-            return count > (privacyMode ? (hasHoliday ? 1 : 2) : (hasHoliday ? 0 : 1))
-        }
-        // Keep the ring, two-line title and overflow link inside each row;
-        // friend mode instead reserves room for availability bands or pairs.
-        let minimum: CGFloat = if hasPairedPreviews {
-            pairedRowHeight
-        } else if privacyMode {
-            hasOverflow ? 88 : 76
-        } else {
-            hasOverflow ? 92 : 76
-        }
-        return max(minimum, min(regular, (preferredHeight - chrome) / CGFloat(dayCount / 7)))
+        let pairedRowHeight = CGFloat(friendTitlePreviewLimit) * Metrics.friendTitlePreviewHeight + Metrics.friendTitleRowChrome
+        return (hasPairedPreviews ? pairedRowHeight : Metrics.rowHeight(dayCount: dayCount)) + rokuyoHeight
     }
 
     /// Only the weeks the month actually spans, so the space a trailing row of
@@ -196,7 +164,7 @@ struct MonthCalendarGrid: View {
     }
 
     private var gridLine: some View {
-        Rectangle().fill(palette.primaryText.opacity(palette.isCatSkin ? 0.07 : 0.11))
+        Rectangle().fill(palette.calendarDivider)
     }
 
     private var rokuyoHeight: CGFloat { displayOptions?.showsRokuyo == true ? 10 : 0 }
@@ -236,12 +204,11 @@ struct MonthCalendarGrid: View {
         let isWorkDay = workDay == true
         let column = index % 7
         let holiday = showsPublicHolidays ? JapanesePublicHolidays.title(on: date, calendar: calendar) : nil
-        let dayInset: CGFloat = privacyMode && friendLevel == .titles ? 0 : 4.5
-        // Leave space for the overflow link instead of clipping a third chip
-        // when the calendar uses a shorter row on a compact viewport.
-        let isCompact = privacyMode ? palette.isCatSkin && cellHeight < 100 : cellHeight - rokuyoHeight < 104
+        let dayInset = privacyMode && friendLevel == .titles ? 0 : Metrics.dayInset
+        // Shorter six-week rows leave room for the overflow link.
+        let isCompact = cellHeight - rokuyoHeight < Metrics.regularRowHeight
         let visibleItemLimit = if privacyMode {
-            isCompact ? (holiday == nil ? 2 : 1) : (holiday == nil ? 3 : 2)
+            holiday == nil ? 3 : 2
         } else {
             isCompact ? (holiday == nil ? 1 : 0) : (holiday == nil ? 2 : 1)
         }
@@ -262,9 +229,9 @@ struct MonthCalendarGrid: View {
                     Spacer(minLength: 0)
                     Text("\(calendar.component(.day, from: date))")
                         .font(.system(
-                            size: 18 + CGFloat(displayOptions?.textSize.rawValue ?? 0),
+                            size: Metrics.dateFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
                             weight: displayOptions?.textWeight.fontWeight ?? (isSelected || isToday ? .semibold : .regular),
-                            design: palette.isCatSkin ? .serif : .rounded
+                            design: .rounded
                         ).monospacedDigit())
                         .foregroundStyle(dateForeground(
                             for: date,
@@ -354,10 +321,10 @@ struct MonthCalendarGrid: View {
                     }
                 } else {
                     ForEach(dayItems.prefix(visibleItemLimit)) { item in
-                        let startTime = palette.isCatSkin ? nil : displayOptions?.startTime(for: item)
+                        let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
                             CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime)
-                            .contentShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
                             .onTapGesture { onSelectItem?(item) }
                             .draggable(allowsDragging ? item.id.uuidString : "")
                             .accessibilityElement(children: .combine)
@@ -367,7 +334,7 @@ struct MonthCalendarGrid: View {
                             .accessibilityAction { onSelectItem?(item) }
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, startTime == nil ? 0 : 2 - dayInset)
+                        .padding(.horizontal, startTime == nil ? 0 : Metrics.timedChipInset - dayInset)
                     }
 
                     if dayItems.count > visibleItemLimit {
@@ -414,10 +381,10 @@ struct MonthCalendarGrid: View {
             select(date)
         }
         .overlay(alignment: .trailing) {
-            if !palette.isCatSkin && column < 6 { gridLine.frame(width: 0.5) }
+            if column < 6 { gridLine.frame(width: Metrics.dividerThickness) }
         }
         .overlay(alignment: .bottom) {
-            if !palette.isCatSkin { gridLine.frame(height: 0.5) }
+            gridLine.frame(height: Metrics.dividerThickness)
         }
         .dropDestination(for: String.self) { payloads, _ in
             guard allowsDragging, !privacyMode,
@@ -503,14 +470,14 @@ private struct BusyStrip: View {
                 .font(.system(size: 7, weight: .bold))
                 .accessibilityHidden(true)
             Text("予定あり")
-                .font(.system(size: palette.isCatSkin ? 10.5 : 10, weight: .semibold, design: .rounded))
+                .font(.system(size: MiraLayout.MonthCalendar.chipFontSize, weight: .semibold, design: .rounded))
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
         }
         .foregroundStyle(palette.secondaryText)
         .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
-        .background(palette.secondaryText.opacity(0.14), in: RoundedRectangle(cornerRadius: palette.isCatSkin ? 5 : 2.5, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: MiraLayout.MonthCalendar.chipHeight, alignment: .leading)
+        .background(palette.secondaryText.opacity(0.14), in: RoundedRectangle(cornerRadius: MiraLayout.MonthCalendar.chipRadius, style: .continuous))
         .accessibilityHidden(true)
     }
 }
@@ -535,26 +502,26 @@ private struct CalendarEventStrip: View {
                 Text(startTime)
                     .font(.system(size: 7, weight: .semibold).width(.condensed))
                     .fixedSize(horizontal: true, vertical: false)
-            } else if !palette.isCatSkin, let symbol {
+            } else if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: palette.isCatSkin ? 8 : 6.5, weight: .bold))
+                    .font(.system(size: MiraLayout.MonthCalendar.chipIconSize, weight: .bold))
                     .accessibilityHidden(true)
             }
 
             Text(chipTitle)
                 .font(.system(
-                    size: 10 + CGFloat(displayOptions?.textSize.rawValue ?? 0),
+                    size: MiraLayout.MonthCalendar.chipFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
                     weight: displayOptions?.textWeight.fontWeight ?? .semibold, design: .rounded
                 ))
-                .lineLimit(palette.isCatSkin ? 2 : 1)
+                .lineLimit(1)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(palette.isCatSkin ? 1 : 0.72)
+                .minimumScaleFactor(0.72)
         }
         .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
         .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace ? 0.7 : 1)
         .padding(.horizontal, startTime == nil ? 5 : 3.5)
         .padding(.vertical, 3)
-        .frame(maxWidth: .infinity, minHeight: palette.isCatSkin ? 26 : 18, alignment: .center)
+        .frame(maxWidth: .infinity, minHeight: MiraLayout.MonthCalendar.chipHeight, alignment: .center)
         .background(stripBackground)
         .overlay(alignment: .leading) {
             if appearance == nil, item.kind != .margin, let tag = item.colorTag {
@@ -562,14 +529,14 @@ private struct CalendarEventStrip: View {
             }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: palette.isCatSkin ? 7 : 2.5, style: .continuous)
+            RoundedRectangle(cornerRadius: MiraLayout.MonthCalendar.chipRadius, style: .continuous)
                 .stroke(
                     item.kind == .margin && !palette.isCatSkin ? palette.primaryText.opacity(0.28)
                         : (chipTag?.needsOutline == true && appearance?.textOnly != true ? palette.primaryText.opacity(0.22) : Color.clear),
                     style: StrokeStyle(lineWidth: 0.7, dash: item.kind == .margin ? [2, 1.5] : [])
                 )
         }
-        .clipShape(RoundedRectangle(cornerRadius: palette.isCatSkin ? 7 : 2.5, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MiraLayout.MonthCalendar.chipRadius, style: .continuous))
     }
 
     /// Margins named after their kind read as a short word; a margin the
