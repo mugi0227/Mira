@@ -255,6 +255,59 @@ final class FieldReviewRegressionTests: XCTestCase {
         XCTAssertEqual(FriendAvailability(date: TestFixtures.date(day: 16), items: [event]).summary, "終日空き")
     }
 
+    func testSchedulingAndDemoClockUseTheDeviceTimeZone() {
+        let local = TimeZone.current
+        XCTAssertEqual(Calendar.mira.timeZone.identifier, local.identifier)
+        XCTAssertEqual(MiraWidgetCalendar.calendar.timeZone.identifier, local.identifier)
+        XCTAssertEqual(DateFormatter.mira("yyyy-MM-dd HH:mm").string(from: DemoClock.standard.now), "2026-09-01 10:00")
+    }
+
+    func testImportedAllDayEventKeepsItsLocalDayAcrossDaylightSaving() throws {
+        let calendar = Calendar.mira(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")))
+        let iso = ISO8601DateFormatter()
+        // EventKit returns floating all-day bounds in the device time zone.
+        let start = try XCTUnwrap(iso.date(from: "2026-11-01T07:00:00Z"))
+        let end = try XCTUnwrap(iso.date(from: "2026-11-02T08:00:00Z"))
+        let store = try makeStore()
+        var event = deviceEvent("All-day", start: start)
+        event.end = end
+        event.allDay = true
+        try store.mergeDeviceCalendarEvents([event], in: DateInterval(start: start, end: end), selectedIDs: ["phone"])
+
+        let item = try XCTUnwrap(store.items.first)
+        let label = DateFormatter.mira("yyyy-MM-dd HH:mm", calendar: calendar)
+        XCTAssertTrue(item.isAllDay)
+        XCTAssertEqual(label.string(from: item.startDate), "2026-11-01 00:00")
+        XCTAssertEqual(label.string(from: item.endDate), "2026-11-02 00:00")
+        XCTAssertFalse(item.overlapsDay(start.addingTimeInterval(-1), calendar: calendar))
+        XCTAssertTrue(item.overlapsDay(end.addingTimeInterval(-1), calendar: calendar))
+        XCTAssertFalse(item.overlapsDay(end, calendar: calendar))
+    }
+
+    func testImportedTimedEventCrossesMidnightInKiritimatiButNotLosAngeles() throws {
+        let east = Calendar.mira(timeZone: try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati")))
+        let west = Calendar.mira(timeZone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")))
+        let iso = ISO8601DateFormatter()
+        let start = try XCTUnwrap(iso.date(from: "2026-09-30T09:30:00Z"))
+        let event = deviceEvent("Timed", start: start)
+        let store = try makeStore()
+        try store.mergeDeviceCalendarEvents([event], in: DateInterval(start: start, end: event.end), selectedIDs: ["phone"])
+
+        let item = try XCTUnwrap(store.items.first)
+        XCTAssertEqual(item.startDate, event.start)
+        XCTAssertEqual(item.endDate, event.end)
+        let eastLabel = DateFormatter.mira("yyyy-MM-dd HH:mm", calendar: east)
+        XCTAssertEqual(eastLabel.string(from: item.startDate), "2026-09-30 23:30")
+        XCTAssertEqual(eastLabel.string(from: item.endDate), "2026-10-01 00:30")
+        XCTAssertTrue(item.overlapsDay(start, calendar: east))
+        XCTAssertTrue(item.overlapsDay(event.end, calendar: east))
+        let westLabel = DateFormatter.mira("yyyy-MM-dd HH:mm", calendar: west)
+        XCTAssertEqual(westLabel.string(from: item.startDate), "2026-09-30 02:30")
+        XCTAssertEqual(westLabel.string(from: item.endDate), "2026-09-30 03:30")
+        XCTAssertTrue(item.overlapsDay(start, calendar: west))
+        XCTAssertFalse(item.overlapsDay(start.addingDays(1, calendar: west), calendar: west))
+    }
+
     func testBulkWeekdayEditPreservesWeekendAndPersistsTheFiveDays() throws {
         let store = try makeStore()
         var rules = AvailabilityRuleDraft.standardWeekdays

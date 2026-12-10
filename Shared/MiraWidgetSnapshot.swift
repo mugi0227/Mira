@@ -72,7 +72,7 @@ enum MiraWidgetCalendar {
     static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.locale = Locale(identifier: "ja_JP")
-        value.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
+        value.timeZone = .autoupdatingCurrent
         return value
     }
 

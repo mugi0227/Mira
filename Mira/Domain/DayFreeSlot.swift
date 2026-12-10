@@ -17,28 +17,43 @@ struct DayFreeSlot: Equatable, Sendable {
         workDays: WorkDayResolver = WorkDayResolver(),
         sleepSchedule: SleepSchedule = .standard
     ) {
-        let window = sleepSchedule.wakingWindow(on: date, calendar: calendar)
         let nextDay = calendar.startOfDay(for: date).addingDays(1, calendar: calendar)
-        let startLimit = min(window.end, nextDay)
-        let baseIntervals = workDays.intervals(overlapping: window, rules: baseRules, calendar: calendar)
         let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
-        let busy = (baseIntervals + events).sorted { $0.start < $1.start }
+        longestMinutes = Self.freeIntervals(
+            on: date, occupied: events, baseRules: baseRules,
+            notBefore: notBefore, calendar: calendar, workDays: workDays, sleepSchedule: sleepSchedule
+        ).filter { $0.start < nextDay }.map { Int($0.duration / 60) }.max() ?? 0
+    }
 
-        var cursor = max(window.start, notBefore ?? window.start)
-        guard cursor < startLimit else {
-            longestMinutes = 0
-            return
-        }
-        var longest: TimeInterval = 0
-        for interval in busy where interval.end > cursor && interval.start < window.end {
-            guard cursor < startLimit else { break }
-            longest = max(longest, interval.start.timeIntervalSince(cursor))
+    static func freeIntervals(
+        on date: Date,
+        occupied: [DateInterval],
+        baseRules: [BaseAvailabilityRule],
+        notBefore: Date?,
+        calendar: Calendar,
+        workDays: WorkDayResolver,
+        sleepSchedule: SleepSchedule
+    ) -> [DateInterval] {
+        let window = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+        let end = window.end
+        let start = max(window.start, notBefore ?? window.start)
+        guard end > start else { return [] }
+
+        let baseIntervals = workDays.intervals(overlapping: window, rules: baseRules, calendar: calendar)
+        let busy = (baseIntervals + occupied).compactMap { interval -> DateInterval? in
+            let from = max(start, interval.start)
+            let to = min(end, interval.end)
+            return to > from ? DateInterval(start: from, end: to) : nil
+        }.sorted { $0.start < $1.start }
+
+        var cursor = start
+        var free: [DateInterval] = []
+        for interval in busy {
+            if interval.start > cursor { free.append(DateInterval(start: cursor, end: interval.start)) }
             cursor = max(cursor, interval.end)
         }
-        if cursor < startLimit {
-            longest = max(longest, window.end.timeIntervalSince(cursor))
-        }
-        longestMinutes = Int((longest / 60).rounded(.down))
+        if end > cursor { free.append(DateInterval(start: cursor, end: end)) }
+        return free
     }
 
     func fits(minutes: Int) -> Bool {

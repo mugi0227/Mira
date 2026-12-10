@@ -64,6 +64,7 @@ final class MiraStore {
     var notificationsEnabled = false
     var demoModeEnabled = true
     var marginComfortLevel: MarginComfortLevel = .standard
+    var marginNudgeThreshold: MarginNudgeThreshold = .standard
     var weekStartDay: WeekStartDay = .monday
     var whitespaceMeterDirection: WhitespaceMeterDirection = .remaining
     var calendarDisplayOptions = CalendarDisplayOptions.load(from: .standard) {
@@ -112,6 +113,10 @@ final class MiraStore {
         didSet { if let activeDeclineDraft { saveDraft(.decline(activeDeclineDraft)) } }
     }
     var activeConversationCaseID: UUID?
+    var capturedInvitationID: UUID?
+    /// Set while a presented sheet shows the decline draft itself, so the root
+    /// coordinator does not present a second copy and tear down that sheet.
+    var hostsDeclineDraftLocally = false
     var activeClarification: ConversationClarification? {
         didSet { if let activeClarification { saveDraft(.clarification(activeClarification, pendingInterpretation)) } }
     }
@@ -150,6 +155,22 @@ final class MiraStore {
         let key = MonthKey(date: selectedMonth)
         return goals.filter { $0.year == key.year && $0.month == key.month }
             .sorted { $0.priority > $1.priority }
+    }
+
+    var currentMonthNudge: WhitespaceGoalNudge? {
+        guard marginNudgeThreshold != .off else { return nil }
+        return WhitespaceGoalNudgeEvaluator(workDays: workDayResolver, sleepSchedule: sleepSchedule).evaluate(
+            month: selectedMonth,
+            now: now,
+            items: items,
+            goals: currentMonthGoals,
+            importantPeople: importantPeople.compactMap { person in
+                guard !person.isArchived, person.targetEnabled, let target = person.monthlyTarget else { return nil }
+                return (name: person.name, monthlyTarget: target)
+            },
+            baseRules: fetchBaseRules(),
+            threshold: marginNudgeThreshold
+        )
     }
 
     var selectedDayItems: [CalendarItemSnapshot] {
@@ -201,6 +222,10 @@ final class MiraStore {
             if ProcessInfo.processInfo.arguments.contains("-reset-demo") {
                 try resetPersistentTestState()
                 settingsEntity?.demoModeEnabled = true
+                if ProcessInfo.processInfo.arguments.contains("-seed-home-nudge") {
+                    try DemoSeeder.seedDefaultGoals(in: context, month: DemoClock.standard.now, targets: [.rest: 6], calendar: .mira)
+                    settingsEntity?.onboardingCompleted = true
+                }
                 try context.save()
             }
 
@@ -244,6 +269,7 @@ final class MiraStore {
     }
 
     func refresh() throws {
+        loadMarginNudgeThreshold()
         items = try context.fetch(FetchDescriptor<CalendarItemEntity>()).map(\.snapshot)
             .sorted { $0.startDate < $1.startDate }
         goals = try context.fetch(FetchDescriptor<MarginGoalEntity>()).map(\.snapshot)
@@ -333,6 +359,7 @@ final class MiraStore {
         settingsEntity?.colorStyleRaw = nil
         colorStyle = .blue
         settingsEntity?.marginComfortRaw = MarginComfortLevel.standard.rawValue
+        settingsEntity?.marginNudgeThresholdRaw = MarginNudgeThreshold.standard.rawValue
         settingsEntity?.weekStartRaw = WeekStartDay.monday.rawValue
         settingsEntity?.whitespaceMeterDirectionRaw = nil
         settingsEntity?.deviceHolidaysEnabled = false

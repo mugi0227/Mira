@@ -42,6 +42,22 @@ extension MiraStore {
         }
     }
 
+    func loadMarginNudgeThreshold() {
+        marginNudgeThreshold = MarginNudgeThreshold(rawValue: settingsEntity?.marginNudgeThresholdRaw ?? "") ?? .standard
+    }
+
+    func setMarginNudgeThreshold(_ threshold: MarginNudgeThreshold) {
+        settingsEntity?.marginNudgeThresholdRaw = threshold.rawValue
+        settingsEntity?.updatedAt = .now
+        do {
+            try context.save()
+            marginNudgeThreshold = threshold
+        } catch {
+            context.rollback()
+            toast = "ホームのひとこと目安を保存できませんでした"
+        }
+    }
+
     func setWeekStartDay(_ value: WeekStartDay) {
         weekStartDay = value
         settingsEntity?.weekStartRaw = value.rawValue
@@ -162,6 +178,7 @@ extension MiraStore {
             settingsEntity?.themeRaw = AppThemeKind.softMinimal.rawValue
             settingsEntity?.colorStyleRaw = nil
             settingsEntity?.marginComfortRaw = MarginComfortLevel.standard.rawValue
+            settingsEntity?.marginNudgeThresholdRaw = MarginNudgeThreshold.standard.rawValue
             settingsEntity?.weekStartRaw = WeekStartDay.monday.rawValue
             settingsEntity?.whitespaceMeterDirectionRaw = nil
             settingsEntity?.deviceHolidaysEnabled = false
@@ -180,6 +197,7 @@ extension MiraStore {
             theme = .softMinimal
             colorStyle = .blue
             marginComfortLevel = .standard
+            marginNudgeThreshold = .standard
             weekStartDay = .monday
             whitespaceMeterDirection = .remaining
             sleepSchedule = .standard

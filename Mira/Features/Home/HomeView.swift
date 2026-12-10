@@ -49,6 +49,7 @@ struct HomeView: View {
     let palette: MiraThemePalette
 
     @State private var selectedItem: CalendarItemSnapshot?
+    @State private var selectedTentative: CalendarTentativeEntry?
     @State private var selectedDayDestination: DayTimelineDestination?
     @State private var openedDate: Date?
     @State private var showSavedDrafts = false
@@ -59,6 +60,8 @@ struct HomeView: View {
     @State private var friendRecipientID: UUID?
     @State private var showFriendImagePreview = false
     @State private var showWhitespaceExplanation = false
+    @State private var showGoalDetails = false
+    @State private var suggestedDay: Date?
     @State private var topFadeAmount: CGFloat = 0
     private let scrollFadeHeight = MiraLayout.Home.scrollFadeHeight
 
@@ -71,6 +74,7 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let nudge = isFriendView ? nil : store.currentMonthNudge
         VStack(spacing: 0) {
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
@@ -109,7 +113,9 @@ struct HomeView: View {
                         sleepSchedule: store.sleepSchedule,
                         onMoveItem: { id, date in store.moveItem(id: id, to: date) },
                         onSelectDate: openDay,
-                        onSelectItem: { item in if !isFriendView { selectedItem = item } }
+                        onSelectItem: { item in if !isFriendView { selectedItem = item } },
+                        tentativesByDay: isFriendView ? [:] : store.calendarTentativesByDay,
+                        onSelectTentative: { selectedTentative = $0 }
                     )
                     .simultaneousGesture(
                         horizontalMonthSwipe,
@@ -183,7 +189,7 @@ struct HomeView: View {
                 FriendShareImagePreview(image: friendShareImage)
             }
         }
-        .navigationTitle("余白")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
@@ -193,10 +199,24 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 addMenu
             }
+            if !isFriendView {
+                ToolbarItem(placement: .principal) {
+                    goalMeter(nudge: nudge)
+                }
+            }
+        }
+        .sheet(isPresented: $showGoalDetails, onDismiss: openSuggestedDay) {
+            HomeGoalNudgeDetailSheet(
+                month: store.selectedMonth, nudge: nudge, statuses: monthGoalStatuses, palette: palette
+            ) { interval in
+                suggestedDay = interval.start
+                showGoalDetails = false
+            }
         }
         .sheet(item: $selectedItem) { item in
             EventDetailSheet(item: item, palette: palette)
         }
+        .calendarTentativeDetail($selectedTentative, palette: palette)
         .sheet(isPresented: $showSavedDrafts, onDismiss: {
             if let id = draftToResume {
                 draftToResume = nil
@@ -313,6 +333,28 @@ struct HomeView: View {
     private var nextMargin: CalendarItemSnapshot? {
         store.items.filter { $0.kind == .margin && $0.endDate > store.now }
             .min { $0.startDate < $1.startDate }
+    }
+
+    private func goalMeter(nudge: WhitespaceGoalNudge?) -> some View {
+        let goals = store.currentMonthGoals.filter { $0.isEnabled && $0.targetCount > 0 }
+        let achieved = goals.reduce(0) { $0 + min($1.targetCount, store.progress(for: $1).current) }
+        let target = goals.reduce(0) { $0 + $1.targetCount }
+        return HomeGoalMeterButton(achieved: achieved, target: target, nudge: nudge, palette: palette) {
+            showGoalDetails = true
+        }
+    }
+
+    private var monthGoalStatuses: [WhitespaceGoalStatus] {
+        WhitespaceGoalNudgeEvaluator(workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule).goalStatuses(
+            month: store.selectedMonth, now: store.now, items: store.items,
+            goals: store.currentMonthGoals, baseRules: store.fetchBaseRules()
+        )
+    }
+
+    private func openSuggestedDay() {
+        guard let suggestedDay else { return }
+        self.suggestedDay = nil
+        selectedDayDestination = DayTimelineDestination(date: suggestedDay)
     }
 
     private var monthHeader: some View {

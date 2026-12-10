@@ -81,6 +81,22 @@ enum DemoSeeder {
         }
 
         try seedAdjustments(in: context, base: base, calendar: clock.calendar)
+        if ProcessInfo.processInfo.arguments.contains("-seed-calendar-tentatives") {
+            let slots = [
+                candidate(on: base, time: .afternoon, calendar: clock.calendar),
+                candidate(on: base.addingDays(3, calendar: clock.calendar), time: .afternoon, calendar: clock.calendar)
+            ]
+            context.insert(AdjustmentEntity(
+                title: "お茶会", candidates: slots,
+                generatedMessage: Self.message(title: "お茶会", candidates: slots)
+            ))
+            context.insert(PendingInvitationEntity(
+                title: "夕ごはん", replyDeadline: base.addingDays(-1, calendar: clock.calendar),
+                candidates: [base, base.addingDays(2, calendar: clock.calendar)].map {
+                    candidate(on: $0, time: .evening, calendar: clock.calendar)
+                }
+            ))
+        }
         if ProcessInfo.processInfo.arguments.contains("-seed-confirmed-adjustment") {
             var slot = candidate(on: base.addingDays(37, calendar: clock.calendar), time: .afternoon, calendar: clock.calendar)
             slot.status = .confirmed

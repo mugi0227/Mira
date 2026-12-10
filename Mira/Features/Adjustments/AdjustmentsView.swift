@@ -8,6 +8,7 @@ struct AdjustmentsView: View {
     @State private var showPendingCreate = false
     @State private var selectedAdjustment: AdjustmentEntity?
     @State private var selectedInvitation: PendingInvitationEntity?
+    @FocusState private var invitationInputFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,6 +44,7 @@ struct AdjustmentsView: View {
                         if segment == .adjustments { manualSchedulingCard }
                         adjustmentList
                     } else {
+                        MiraQuickInputBar(palette: palette, isFocused: $invitationInputFocused, mode: .invitation)
                         invitationList
                     }
                 }
@@ -50,6 +52,7 @@ struct AdjustmentsView: View {
                 .padding(.bottom, MiraSpacing.md)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .miraScreenBackground(palette)
         .navigationTitle("調整")
@@ -86,6 +89,11 @@ struct AdjustmentsView: View {
         }
         .sheet(item: $selectedInvitation) { invitation in
             PendingInvitationDetailSheet(invitation: invitation, palette: palette)
+        }
+        .onChange(of: store.capturedInvitationID) { _, id in
+            guard let id else { return }
+            store.capturedInvitationID = nil
+            selectedInvitation = store.pendingInvitations.first { $0.id == id }
         }
     }
 
@@ -147,11 +155,10 @@ struct AdjustmentsView: View {
             EmptyStateView(
                 symbol: "tray",
                 title: "検討中の誘いはありません",
-                message: "LINEの文章をホームへ貼るか、＋から誘いを一度ここへ置けます。",
+                message: "届いた文面を上に貼るか、＋から誘いを一度ここへ置けます。",
                 palette: palette
             )
             .miraCard(palette)
-            .padding(.top, MiraSpacing.lg)
         } else {
             ForEach(active, id: \.id) { invitation in
                 Button { selectedInvitation = invitation } label: {

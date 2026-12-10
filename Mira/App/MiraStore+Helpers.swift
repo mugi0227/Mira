@@ -15,6 +15,7 @@ extension MiraStore {
         notificationsEnabled = settingsEntity.notificationsEnabled
         demoModeEnabled = settingsEntity.demoModeEnabled
         marginComfortLevel = MarginComfortLevel(rawValue: settingsEntity.marginComfortRaw ?? "") ?? .standard
+        loadMarginNudgeThreshold()
         weekStartDay = WeekStartDay(rawValue: settingsEntity.weekStartRaw ?? "") ?? .monday
         whitespaceMeterDirection = WhitespaceMeterDirection(rawValue: settingsEntity.whitespaceMeterDirectionRaw ?? "") ?? .remaining
         showsPublicHolidays = settingsEntity.deviceHolidaysEnabled ?? false

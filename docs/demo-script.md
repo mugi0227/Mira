@@ -4,7 +4,7 @@
 
 - iPhone 17 Pro Simulator
 - portrait
-- demo clock: 2026-09-01 10:00 JST
+- demo clock: 2026-09-01 10:00 in the device time zone
 - Pixel Cat skin
 - begin from reset state
 

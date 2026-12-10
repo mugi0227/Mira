@@ -13,6 +13,7 @@ final class AppSettingsEntity {
     var notificationsEnabled: Bool
     var demoModeEnabled: Bool
     var marginComfortRaw: String?
+    var marginNudgeThresholdRaw: String?
     var weekStartRaw: String?
     var whitespaceMeterDirectionRaw: String?
     var deviceHolidaysEnabled: Bool?
