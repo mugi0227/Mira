@@ -112,6 +112,10 @@ final class MiraStore {
         didSet { if let activeDeclineDraft { saveDraft(.decline(activeDeclineDraft)) } }
     }
     var activeConversationCaseID: UUID?
+    var capturedInvitationID: UUID?
+    /// Set while a presented sheet shows the decline draft itself, so the root
+    /// coordinator does not present a second copy and tear down that sheet.
+    var hostsDeclineDraftLocally = false
     var activeClarification: ConversationClarification? {
         didSet { if let activeClarification { saveDraft(.clarification(activeClarification, pendingInterpretation)) } }
     }

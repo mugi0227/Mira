@@ -32,8 +32,9 @@ extension MiraStore {
     }
 
     @discardableResult
-    func handleConversationInput(_ rawText: String) async -> Bool {
+    func handleConversationInput(_ rawText: String, forcing forcedIntent: ConversationIntent? = nil) async -> Bool {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let capturesInvitation = forcedIntent == .checkInvitation
         guard !text.isEmpty, !isInterpretingConversation else { return false }
 
         isInterpretingConversation = true
@@ -49,13 +50,13 @@ extension MiraStore {
             adjustments: adjustments,
             invitations: pendingInvitations
         )
-        let continuationContext = shouldContinueActiveConversation(for: text)
+        let continuationContext = !capturesInvitation && shouldContinueActiveConversation(for: text)
             ? contextResult(forCaseID: activeConversationCaseID)
             : nil
-        let effectivePinned = pinnedContext ?? continuationContext
+        let effectivePinned = capturesInvitation ? nil : pinnedContext ?? continuationContext
         let recentTurns = conversationCase(id: effectivePinned?.relatedCaseID)?.turns ?? []
 
-        let interpretation = await conversationInterpreter.interpret(
+        var interpretation = await conversationInterpreter.interpret(
             text: text,
             now: now,
             pinnedContext: effectivePinned,
@@ -63,11 +64,17 @@ extension MiraStore {
             recentTurns: recentTurns
         )
         guard quickInputText == inputAtStart, pinnedContext?.id == pinnedAtStart else { return false }
+        if let forcedIntent {
+            interpretation.intent = forcedIntent
+            interpretation.needsClarification = false
+        }
         await refreshDeviceCalendar(around: interpretation.dateRangeStart ?? interpretation.candidateDates.first,
             through: interpretation.dateRangeEnd ?? interpretation.candidateDates.last)
         pendingInterpretation = interpretation
 
-        let resolvedContext = effectivePinned ?? resolvedAutomaticContext(from: automaticCandidates)
+        let resolvedContext = capturesInvitation
+            ? nil
+            : effectivePinned ?? resolvedAutomaticContext(from: automaticCandidates)
         let caseEntity = ensureConversationCase(
             interpretation: interpretation,
             resolvedContext: resolvedContext
@@ -77,6 +84,9 @@ extension MiraStore {
         try? context.save()
 
         switch interpretation.intent {
+        case .checkInvitation where capturesInvitation:
+            capturePendingInvitation(from: interpretation, originalText: text, caseEntity: caseEntity)
+
         case .findDates, .checkInvitation:
             if interpretation.needsClarification || interpretation.durationBucket == nil || interpretation.timeBands.isEmpty {
                 presentClarification(for: interpretation, originalText: text, caseEntity: caseEntity)
@@ -668,6 +678,99 @@ extension MiraStore {
         caseEntity.appendTurn(role: .assistant, text: question, at: now)
         try? context.save()
         try? refresh()
+    }
+
+    /// A pasted invitation is parked as a pending invitation right away, keeping
+    /// the inviter's dates as candidates, so the detail sheet can check its impact
+    /// and draft a reply before the person answers.
+    private func capturePendingInvitation(
+        from interpretation: ConversationInterpretation,
+        originalText: String,
+        caseEntity: ConversationCaseEntity
+    ) {
+        let candidates = invitationCandidates(from: interpretation)
+        let invitation = PendingInvitationEntity(
+            title: invitationTitle(from: interpretation, originalText: originalText),
+            contactName: interpretation.person,
+            memo: originalText,
+            status: .considering,
+            candidates: candidates,
+            conversationCaseID: caseEntity.id
+        )
+        context.insert(invitation)
+
+        caseEntity.title = invitation.title
+        caseEntity.kind = .invitation
+        caseEntity.status = .active
+        var state = caseEntity.state
+        state.relatedInvitationID = invitation.id
+        state.candidates = candidates
+        state.lastIntent = .checkInvitation
+        caseEntity.state = state
+        caseEntity.appendTurn(
+            role: .assistant,
+            text: candidates.isEmpty
+                ? "検討中に置きました。日付が決まったら候補を探せます。"
+                : "検討中に置きました。参加した場合の余白を確認できます。",
+            at: now
+        )
+        capturedInvitationID = invitation.id
+        Task { await refreshInvitationReminder(invitation) }
+    }
+
+    private func invitationCandidates(from interpretation: ConversationInterpretation) -> [CandidateSlotSnapshot] {
+        let duration = interpretation.durationBucket ?? .short
+        let days = interpretation.candidateDates.isEmpty
+            ? interpretation.exactStartDate.map { [$0] } ?? []
+            : interpretation.candidateDates
+        let uniqueDays = Array(Set(days.map { Calendar.mira.startOfDay(for: $0) })).sorted().prefix(5)
+
+        if let exactStart = interpretation.exactStartDate {
+            let time = Calendar.mira.dateComponents([.hour, .minute], from: exactStart)
+            let length = interpretation.exactEndDate.map { max(30 * 60, $0.timeIntervalSince(exactStart)) }
+                ?? TimeInterval(duration.representativeMinutes * 60)
+            return uniqueDays.map { day in
+                let start = day.setting(hour: time.hour ?? 19, minute: time.minute ?? 0)
+                let band = schedulingBand(for: start)
+                return CandidateSlotSnapshot(
+                    startDate: start,
+                    endDate: start.addingTimeInterval(length),
+                    timeOfDay: band.legacyTimeOfDay,
+                    schedulingTimeBand: band,
+                    durationBucket: duration,
+                    exactTimeKnown: true
+                )
+            }
+        }
+        let band = interpretation.timeBands.first ?? duration.selectableBands.first ?? .midday
+        return uniqueDays.map { candidate(on: $0, band: band, duration: duration) }
+    }
+
+    private func invitationTitle(from interpretation: ConversationInterpretation, originalText: String) -> String {
+        let title = interpretation.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = title.isEmpty || title == originalText ? originalText : title
+        let patterns = [
+            "\\d{1,2}[/-]\\d{1,2}",
+            "(?:\\d{1,2}月)?\\d{1,2}日",
+            "[（(][月火水木金土日][）)]",
+            "[月火水木金土日]曜日?",
+            "(?:今日|明日|明後日|今週|来週|再来週|今月|来月|今度)(?:の)?",
+            "\\d{1,2}(?::\\d{2}|時(?:半|\\d{1,2}分)?)(?:から|〜|~|-)?",
+            "(?:やるよ|するよ|しよう|やろう|あるよ|あるけど|です|だよ)$"
+        ]
+        let sentence = source
+            .components(separatedBy: CharacterSet(charactersIn: "\n。！？!?"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? source
+        var stripped = sentence
+        for pattern in patterns {
+            stripped = stripped.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        let cleaned = stripped.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let fallback = sentence.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let result = cleaned.count >= 2 ? cleaned : fallback
+        guard !result.isEmpty else { return "届いた誘い" }
+        return result.count > 20 ? String(result.prefix(20)) + "…" : result
     }
 
     private func startSchedulingDraft(

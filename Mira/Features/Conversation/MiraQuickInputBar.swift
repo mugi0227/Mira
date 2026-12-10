@@ -1,9 +1,37 @@
 import SwiftUI
 
+enum MiraQuickInputMode {
+    case general
+    /// Raw invitation text pasted from a message app, parked as a pending invitation.
+    case invitation
+
+    var placeholder: String {
+        switch self {
+        case .general: "Miraに雑に投げる…"
+        case .invitation: "誘いの文面を貼り付け…"
+        }
+    }
+
+    var example: String {
+        switch self {
+        case .general: "例：来週、友達とご飯の日を探して"
+        case .invitation: "例：12/20(日) 19時から忘年会。来れる？"
+        }
+    }
+
+    var forcedIntent: ConversationIntent? {
+        switch self {
+        case .general: nil
+        case .invitation: .checkInvitation
+        }
+    }
+}
+
 struct MiraQuickInputBar: View {
     @Environment(MiraStore.self) private var store
     let palette: MiraThemePalette
     var isFocused: FocusState<Bool>.Binding
+    var mode: MiraQuickInputMode = .general
     /// Runs before the message is handled, e.g. to close a hosting sheet.
     var beforeSend: (() async -> Void)? = nil
 
@@ -13,7 +41,10 @@ struct MiraQuickInputBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MiraSpacing.xs) {
-            if let context = store.pinnedContext {
+            if mode == .invitation {
+                invitationHeader
+            }
+            if mode == .general, let context = store.pinnedContext {
                 HStack(spacing: 6) {
                     Image(systemName: "link")
                         .font(.caption)
@@ -35,30 +66,33 @@ struct MiraQuickInputBar: View {
                 .accessibilityIdentifier("pinnedContextChip")
             }
 
-            HStack(spacing: MiraSpacing.xs) {
-                Button {
-                    isFocused.wrappedValue = false
-                    showContextPicker = true
-                } label: {
-                    Image(systemName: "scope")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(palette.accent)
-                        .background(palette.surface, in: Circle())
+            HStack(alignment: .bottom, spacing: MiraSpacing.xs) {
+                if mode == .general {
+                    Button {
+                        isFocused.wrappedValue = false
+                        showContextPicker = true
+                    } label: {
+                        Image(systemName: "scope")
+                            .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .foregroundStyle(palette.accent)
+                            .background(palette.surface, in: Circle())
+                    }
+                    .accessibilityLabel("この話について予定を指定")
+                    .accessibilityIdentifier("contextPickerButton")
                 }
-                .accessibilityLabel("この話について予定を指定")
-                .accessibilityIdentifier("contextPickerButton")
 
-                TextField("Miraに雑に投げる…", text: Binding(
+                TextField(mode.placeholder, text: Binding(
                     get: { store.quickInputText },
                     set: { store.quickInputText = $0 }
                 ), axis: .vertical)
-                    .lineLimit(1...4)
+                    .lineLimit(mode == .invitation ? 2...6 : 1...4)
                     .textInputAutocapitalization(.never)
                     .focused(isFocused)
                     .submitLabel(.send)
                     .onSubmit(send)
                     .padding(.horizontal, 12)
+                    .padding(.vertical, mode == .invitation ? 10 : 0)
                     .frame(minHeight: 44)
                     .foregroundStyle(palette.primaryText)
                     .background(palette.surface, in: RoundedRectangle(cornerRadius: MiraRadius.medium, style: .continuous))
@@ -91,16 +125,27 @@ struct MiraQuickInputBar: View {
                 }
                 .buttonStyle(MiraPressStyle())
                 .disabled(!canSend)
-                .accessibilityLabel("Miraへ送る")
+                .accessibilityLabel(mode == .invitation ? "検討中に置く" : "Miraへ送る")
                 .accessibilityIdentifier("miraSendButton")
             }
 
             HStack {
-                Text(store.quickInputText.isEmpty ? "例：来週、友達とご飯の日を探して" : "書きかけの内容は自動で残ります")
+                Text(store.quickInputText.isEmpty ? mode.example : "書きかけの内容は自動で残ります")
                     .font(.caption2)
                     .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                if store.activeConversationCaseID != nil {
+                if mode == .invitation {
+                    PasteButton(payloadType: String.self) { strings in
+                        guard let text = strings.first else { return }
+                        Task { @MainActor in store.quickInputText = text }
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("invitationPasteButton")
+                } else if store.activeConversationCaseID != nil {
                     Button("会話を見る") { showConversationHistory = true }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
@@ -125,6 +170,31 @@ struct MiraQuickInputBar: View {
         }
     }
 
+    private var invitationHeader: some View {
+        HStack(alignment: .top, spacing: MiraSpacing.sm) {
+            Image(systemName: "text.bubble")
+                .font(.headline)
+                .foregroundStyle(palette.accent)
+                .frame(width: 36, height: 36)
+                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: MiraRadius.small, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("届いた誘いを貼って、検討中に置く")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.primaryText)
+                Text("すぐ返事せず、余白への影響と返信文をまとめて確認できます。")
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+        .padding(.bottom, MiraSpacing.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("invitationCaptureHeader")
+    }
+
     private var canSend: Bool {
         !store.quickInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.isInterpretingConversation && !isSending
     }
@@ -137,7 +207,7 @@ struct MiraQuickInputBar: View {
         isFocused.wrappedValue = false
         Task {
             if let beforeSend { await beforeSend() }
-            let saved = await store.handleConversationInput(value)
+            let saved = await store.handleConversationInput(value, forcing: mode.forcedIntent)
             // Do not discard a newer thought typed while the assistant was working.
             if saved, store.quickInputText == original, store.persistenceIssue == nil, store.draftPersistenceIssue == nil {
                 store.quickInputText = ""

@@ -334,7 +334,7 @@ struct MainTabView: View {
 
     private var declinePresented: Binding<Bool> {
         Binding(
-            get: { store.activeDeclineDraft != nil },
+            get: { store.activeDeclineDraft != nil && !store.hostsDeclineDraftLocally },
             set: { if !$0 { store.activeDeclineDraft = nil } }
         )
     }
