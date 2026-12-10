@@ -442,13 +442,17 @@ struct MonthCalendarGrid: View {
         onSelectDate?(date)
     }
 
+    static func personalDateForeground(workDay: Bool, isHoliday: Bool, palette: MiraThemePalette) -> Color {
+        isHoliday || !workDay ? palette.critical.opacity(0.88) : palette.primaryText
+    }
+
     func dateForeground(for date: Date, workDay: Bool?, isHoliday: Bool) -> Color {
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         if !isInDisplayedMonth && !isToday { return palette.secondaryText.opacity(0.48) }
+        if let workDay { return Self.personalDateForeground(workDay: workDay, isHoliday: isHoliday, palette: palette) }
         let holidayRed = palette.critical.opacity(0.88)
         if isHoliday { return holidayRed }
-        if let workDay { return workDay ? palette.primaryText : holidayRed }
         let weekday = calendar.component(.weekday, from: date)
         if let displayOptions, displayOptions.daysOff.contains(weekday) { return holidayRed }
         if weekday == 7 { return palette.accent }

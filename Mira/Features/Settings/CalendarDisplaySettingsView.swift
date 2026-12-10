@@ -102,7 +102,7 @@ struct CalendarDisplaySettingsView: View {
                     }
                 }
             } footer: {
-                Text("日本の祝日はMiraが計算します。iPhoneカレンダーへの接続は不要です。休日の選択はカレンダーの色だけを変え、仕事・学校の時間には影響しません。")
+                Text("日本の祝日はMiraが計算します。iPhoneカレンダーへの接続は不要です。休日の選択は曜日見出しの色だけを変え、仕事・学校の時間には影響しません。")
             }
             Section {
                 NavigationLink("デフォルトカレンダーの選択") { defaultCalendar }
@@ -233,6 +233,8 @@ struct CalendarDisplaySettingsView: View {
 
     private var preview: some View {
         let options = store.calendarDisplayOptions
+        let baseRules = store.fetchBaseRules()
+        let workDays = store.workDayResolver
         let start = Calendar.mira.date(byAdding: .day, value: -((Calendar.mira.component(.weekday, from: store.now) - store.weekStartDay.calendarFirstWeekday + 7) % 7), to: store.now) ?? store.now
         return HStack(spacing: 0) {
             if options.showsWeekNumbers {
@@ -243,11 +245,15 @@ struct CalendarDisplaySettingsView: View {
             }
             ForEach(0..<7, id: \.self) { index in
                 let date = start.addingDays(index)
-                let weekday = Calendar.mira.component(.weekday, from: date)
+                let holiday = store.visibleHolidayTitle(on: date)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(Calendar.mira.component(.day, from: date))")
                         .font(.system(size: 13 + CGFloat(options.textSize.rawValue), weight: options.textWeight.fontWeight))
-                        .foregroundStyle(options.daysOff.contains(weekday) ? palette.critical : palette.primaryText)
+                        .foregroundStyle(MonthCalendarGrid.personalDateForeground(
+                            workDay: workDays.isWorkDay(date, rules: baseRules),
+                            isHoliday: holiday != nil,
+                            palette: palette
+                        ))
                     if options.showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
                         Text(label).font(.system(size: 7)).foregroundStyle(palette.secondaryText)
                     }
@@ -257,8 +263,8 @@ struct CalendarDisplaySettingsView: View {
                         if index == 4 { sampleChip("旅行", tag: .greenDeep, options: options) }
                         sampleChip(time + (index == 3 ? "ランチ" : "ジム"), tag: .skyDeep, options: options, isTimed: true)
                     }
-                    if index == 5 && store.showsPublicHolidays {
-                        Text("祝日").font(.system(size: 8)).foregroundStyle(palette.critical)
+                    if let holiday {
+                        Text(holiday).font(.system(size: 8)).foregroundStyle(palette.critical).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
