@@ -36,7 +36,7 @@ struct FriendAvailability: Sendable {
 
 extension CalendarItemSnapshot {
     func overlapsDay(_ date: Date, calendar: Calendar = .mira) -> Bool {
-        let start = calendar.startOfDay(for: date)
-        return startDate < start.addingDays(1, calendar: calendar) && endDate > start
+        guard let day = calendar.dateInterval(of: .day, for: date) else { return false }
+        return startDate < day.end && endDate > day.start
     }
 }
