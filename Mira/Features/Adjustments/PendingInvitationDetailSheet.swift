@@ -6,6 +6,7 @@ struct PendingInvitationDetailSheet: View {
 
     let invitation: PendingInvitationEntity
     let palette: MiraThemePalette
+    var candidateID: UUID? = nil
 
     @State private var preparedEvent: CalendarItemSnapshot?
     @State private var impact: ScheduleImpact = .none
@@ -134,12 +135,18 @@ struct PendingInvitationDetailSheet: View {
             } else {
                 ForEach(invitation.candidates) { candidate in
                     HStack {
+                        if candidate.id == candidateID {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(palette.accent)
+                                .accessibilityHidden(true)
+                        }
                         Text(candidate.startDate.japaneseDayTitle)
                         Spacer()
                         Text(candidateDescription(candidate))
                             .foregroundStyle(palette.secondaryText)
                     }
                     .font(.subheadline)
+                    .accessibilityAddTraits(candidate.id == candidateID ? .isSelected : [])
                 }
             }
             if let deadline = invitation.replyDeadline {
@@ -220,6 +227,7 @@ struct PendingInvitationDetailSheet: View {
             PrimaryButton(title: "参加する", symbol: "checkmark", palette: palette, isDisabled: preparedEvent == nil || isAnalyzing) {
                 Task {
                     await analyze()
+                    guard preparedEvent != nil else { return }
                     if needsReview {
                         showAcceptOptions = true
                     } else {
@@ -312,8 +320,10 @@ struct PendingInvitationDetailSheet: View {
 
     @MainActor
     private func analyze() async {
+        preparedEvent = nil
+        reviewContext = nil
         do { try store.refresh() } catch { return }
-        guard let candidate = invitation.candidates.first else { return }
+        guard let candidate = store.invitationCandidate(invitation, candidateID: candidateID) else { return }
         isAnalyzing = true
         var event = await store.prepareEvent(
             title: invitation.title,
@@ -342,6 +352,7 @@ struct PendingInvitationDetailSheet: View {
         guard let preparedEvent, let reviewContext else { return }
         if store.acceptPending(
             invitation,
+            candidateID: candidateID,
             approvedEvent: preparedEvent,
             reviewContext: reviewContext,
             resolution: resolution,
@@ -351,7 +362,7 @@ struct PendingInvitationDetailSheet: View {
         } else {
             Task {
                 await analyze()
-                showAcceptOptions = true
+                showAcceptOptions = preparedEvent != nil
             }
         }
     }

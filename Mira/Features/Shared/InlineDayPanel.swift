@@ -10,6 +10,9 @@ struct InlineDayPanel: View {
     var workIntervals: [DateInterval] = []
     var workDayRow: ((String) -> AnyView)? = nil
     var displayOptions: CalendarDisplayOptions? = nil
+    var tentatives: [CalendarTentativeEntry] = []
+    var referenceDate: Date = .now
+    var onSelectTentative: (CalendarTentativeEntry) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -89,13 +92,13 @@ struct InlineDayPanel: View {
                 }
             }
 
-            if items.isEmpty && workIntervals.isEmpty {
+            if items.isEmpty && workIntervals.isEmpty && tentatives.isEmpty {
                 Text("予定なし。ゆっくり過ごせる一日です。")
                     .font(.subheadline)
                     .foregroundStyle(palette.secondaryText)
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("inlineDayEmpty")
-            } else {
+            } else if !items.isEmpty {
                 if let limit = displayOptions?.agendaHeight, items.count > limit {
                     ScrollView {
                         eventRows
@@ -105,6 +108,10 @@ struct InlineDayPanel: View {
                     eventRows
                 }
             }
+
+            CalendarTentativeSection(
+                entries: tentatives, palette: palette, referenceDate: referenceDate, onSelect: onSelectTentative
+            )
         }
         .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
@@ -137,6 +144,7 @@ struct InlineDayPanel: View {
                         Spacer(minLength: 0)
                     }
                     .frame(minHeight: 44)
+                    .fixedSize(horizontal: false, vertical: true)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
