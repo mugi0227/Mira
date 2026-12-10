@@ -201,6 +201,14 @@ struct MonthCalendarGrid: View {
         privacyMode ? [] : tentativesByDay[calendar.startOfDay(for: date), default: []]
     }
 
+    static func previewCounts(
+        events: Int, tentatives: Int, limit: Int
+    ) -> (events: Int, tentatives: Int, hidden: Int) {
+        let shownEvents = min(events, limit)
+        let shownTentatives = min(tentatives, limit - shownEvents)
+        return (shownEvents, shownTentatives, events + tentatives - shownEvents - shownTentatives)
+    }
+
     @ViewBuilder
     private func dayCell(_ date: Date, index: Int, cellHeight: CGFloat) -> some View {
         let dayItems = itemsForDay(date)
@@ -225,10 +233,10 @@ struct MonthCalendarGrid: View {
         let canReplaceOverflowWithTentative = !isCompact && holiday == nil
             && dayItems.count <= 1 && dayItems.count + tentatives.count == visibleItemLimit + 1
         let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
-        let reservesTentativeSlot = entryLimit > 1 && !tentatives.isEmpty
-        let visibleEvents = dayItems.prefix(entryLimit - (reservesTentativeSlot ? 1 : 0))
-        let visibleTentatives = tentatives.prefix(entryLimit - visibleEvents.count)
-        let hiddenCount = dayItems.count + tentatives.count - visibleEvents.count - visibleTentatives.count
+        let preview = Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
+        let visibleEvents = dayItems.prefix(preview.events)
+        let visibleTentatives = tentatives.prefix(preview.tentatives)
+        let hiddenCount = preview.hidden
 
         VStack(alignment: .leading, spacing: 2) {
             if rokuyoHeight > 0, let label = CalendarDisplayOptions.rokuyo(for: date) {
