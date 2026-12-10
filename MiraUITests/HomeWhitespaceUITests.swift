@@ -68,6 +68,67 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertEqual(ring.label, "埋まった時間 9時間、56パーセント")
     }
 
+    func testSleepScheduleUpdatesTheRingAndPersists() {
+        launchHome(theme: "softMinimal")
+        let ring = element("whitespace-2026-09-01")
+        XCTAssertEqual(ring.label, "余白 7時間、44パーセント")
+        let tabs = app.tabBars.firstMatch
+        tabs.buttons["設定"].tap()
+        let rules = app.buttons["baseRulesSettings"]
+        for _ in 0..<3 where !rules.isHittable { app.swipeUp() }
+        rules.tap()
+        let editor = app.navigationBars["基本時間"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        app.datePickers["sleepBedtime"].tap()
+        let hour = app.pickerWheels.firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 5))
+        hour.adjust(toPickerWheelValue: "19")
+        editor.tap()
+        capture("soft-minimal-sleep-rule")
+        editor.buttons["保存"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        tabs.buttons["ホーム"].tap()
+        XCTAssertEqual(ring.label, "余白 3時間、25パーセント")
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        XCTAssertTrue(ring.waitForExistence(timeout: 12))
+        XCTAssertEqual(ring.label, "余白 3時間、25パーセント")
+    }
+
+    func testFutureCopiedMonthIsTentativeUntilConfirmed() {
+        launchHome(theme: "softMinimal")
+        let next = app.buttons["次の月"]
+        let heading = element("homeMonthHeading")
+        for _ in 0..<2 { next.tap() }
+        XCTAssertFalse(heading.label.contains("仮の余白"))
+        next.tap()
+        XCTAssertTrue(heading.label.hasPrefix("2026年12月"))
+        XCTAssertTrue(heading.label.contains("仮の余白"))
+
+        let tabs = app.tabBars.firstMatch
+        tabs.buttons["マイ余白"].tap()
+        let tentative = app.staticTexts["仮の余白"]
+        let confirm = app.buttons["この月の目標を確定"]
+        XCTAssertTrue(tentative.waitForExistence(timeout: 5))
+        let toast = app.staticTexts["appToast"]
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 6))
+        capture("soft-minimal-tentative-goals")
+        confirm.tap()
+        XCTAssertTrue(tentative.waitForNonExistence(timeout: 5))
+        tabs.buttons["ホーム"].tap()
+        XCTAssertFalse(heading.label.contains("仮の余白"))
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        XCTAssertTrue(heading.waitForExistence(timeout: 12))
+        for _ in 0..<3 { next.tap() }
+        XCTAssertTrue(heading.label.hasPrefix("2026年12月"))
+        XCTAssertFalse(heading.label.contains("仮の余白"))
+    }
+
     func testDailyMetersNavigateWithMonthAndKeepDayNavigation() {
         launchHome(theme: "silhouetteCat")
         let first = element("whitespace-2026-09-01")

@@ -40,8 +40,9 @@ struct SettingsView: View {
                     Label("iPhoneカレンダーと接続", systemImage: "calendar.badge.plus")
                 }
                 Button { showBaseRulesEditor = true } label: {
-                    Label("仕事・学校の時間", systemImage: "briefcase")
+                    Label("基本時間（睡眠・仕事など）", systemImage: "clock")
                 }
+                .accessibilityIdentifier("baseRulesSettings")
                 .foregroundStyle(palette.primaryText)
                 if store.demoModeEnabled {
                     Button("サンプルを片付けて日常用に始める") { showEverydayConfirmation = true }
@@ -241,7 +242,7 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showImportantPeople) { ImportantPeopleSheet(palette: palette) }
         .sheet(isPresented: $showBaseRulesEditor) {
-            BaseRulesEditorSheet(initialRules: store.fetchBaseRules(), palette: palette)
+            BaseRulesEditorSheet(initialRules: store.fetchBaseRules(), sleepSchedule: store.sleepSchedule, palette: palette)
         }
         .confirmationDialog("Mira内のデータを片付けて始めますか？", isPresented: $showEverydayConfirmation) {
             Button("空のカレンダーで始める", role: .destructive) { Task { await store.startEverydayCalendar() } }

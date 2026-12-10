@@ -50,6 +50,39 @@ final class FieldReviewRegressionTests: XCTestCase {
         XCTAssertEqual(Set(october.map(\.effectiveDurationMinutes)), [30, 90])
     }
 
+    func testOnlyCopiedFutureGoalsAreTentativeUntilExplicitlyConfirmed() throws {
+        let store = try makeStore()
+        let september = TestFixtures.september
+        let october = september.addingMonths(1)
+        let november = september.addingMonths(2)
+        store.ensurePlan(for: september)
+        XCTAssertFalse(store.goals.contains(where: \.isTentative))
+
+        store.selectedMonth = october
+        store.ensurePlan(for: october, provisional: false)
+        let copied = try XCTUnwrap(store.currentMonthGoals.first)
+        XCTAssertTrue(store.currentMonthHasTentativeGoals)
+        store.updateGoal(copied, target: 9)
+        XCTAssertTrue(store.currentMonthHasTentativeGoals)
+        store.ensurePlan(for: november)
+        store.confirmMarginPlan(for: october)
+
+        let reopened = MiraStore(container: store.container, classifier: RuleBasedSemanticClassifier(),
+                                 conversationInterpreter: RuleBasedConversationInterpreter())
+        try reopened.refresh()
+        reopened.selectedMonth = october
+        reopened.ensurePlan(for: october)
+        XCTAssertFalse(reopened.currentMonthHasTentativeGoals)
+        XCTAssertEqual(reopened.currentMonthGoals.first { $0.id == copied.id }?.targetCount, 9)
+        reopened.selectedMonth = november
+        XCTAssertTrue(reopened.currentMonthHasTentativeGoals)
+
+        let noPreviousGoals = september.addingMonths(5)
+        reopened.selectedMonth = noPreviousGoals
+        reopened.ensurePlan(for: noPreviousGoals)
+        XCTAssertFalse(reopened.currentMonthHasTentativeGoals)
+    }
+
     func testEditedDurationIsPreservedByRecommendationsAndAutomaticPlacement() throws {
         let store = try makeStore()
         let goal = TestFixtures.goal(.rest, count: 1)

@@ -1,8 +1,8 @@
 import Foundation
 
-/// The longest single stretch of free waking time in a day, answering
+/// The longest single stretch of free waking time starting on a day, answering
 /// "can this event fit?" rather than the whole-day 余白 feeling.
-/// It shares the 余白 meter's waking window (07:00–23:00) and treats the
+/// It shares the 余白 meter's waking hours and treats the
 /// same things as free, but counts event buffers as taken because an event
 /// cannot be placed inside another event's travel time.
 struct DayFreeSlot: Equatable, Sendable {
@@ -14,13 +14,15 @@ struct DayFreeSlot: Equatable, Sendable {
         baseRules: [BaseAvailabilityRule],
         notBefore: Date? = nil,
         calendar: Calendar = .mira,
-        workDays: WorkDayResolver = WorkDayResolver()
+        workDays: WorkDayResolver = WorkDayResolver(),
+        sleepSchedule: SleepSchedule = .standard
     ) {
+        let nextDay = calendar.startOfDay(for: date).addingDays(1, calendar: calendar)
         let events = items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval)
         longestMinutes = Self.freeIntervals(
             on: date, occupied: events, baseRules: baseRules,
-            notBefore: notBefore, calendar: calendar, workDays: workDays
-        ).map { Int($0.duration / 60) }.max() ?? 0
+            notBefore: notBefore, calendar: calendar, workDays: workDays, sleepSchedule: sleepSchedule
+        ).filter { $0.start < nextDay }.map { Int($0.duration / 60) }.max() ?? 0
     }
 
     static func freeIntervals(
@@ -29,15 +31,15 @@ struct DayFreeSlot: Equatable, Sendable {
         baseRules: [BaseAvailabilityRule],
         notBefore: Date?,
         calendar: Calendar,
-        workDays: WorkDayResolver
+        workDays: WorkDayResolver,
+        sleepSchedule: SleepSchedule
     ) -> [DateInterval] {
-        let day = calendar.startOfDay(for: date)
-        let awakeStart = day.setting(hour: 7, calendar: calendar)
-        let end = day.setting(hour: 23, calendar: calendar)
-        let start = max(awakeStart, notBefore ?? awakeStart)
+        let window = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+        let end = window.end
+        let start = max(window.start, notBefore ?? window.start)
         guard end > start else { return [] }
 
-        let baseIntervals = workDays.intervals(on: day, rules: baseRules, calendar: calendar)
+        let baseIntervals = workDays.intervals(overlapping: window, rules: baseRules, calendar: calendar)
         let busy = (baseIntervals + occupied).compactMap { interval -> DateInterval? in
             let from = max(start, interval.start)
             let to = min(end, interval.end)

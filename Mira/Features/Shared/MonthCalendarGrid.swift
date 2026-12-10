@@ -22,6 +22,7 @@ struct MonthCalendarGrid: View {
     var onAddEvent: ((Date) -> Void)?
     var onOpenTimeline: ((Date) -> Void)?
     var workDays = WorkDayResolver()
+    var sleepSchedule: SleepSchedule = .standard
     var onMoveItem: ((UUID, Date) -> Void)?
     var onSelectDate: ((Date) -> Void)?
     var onSelectItem: ((CalendarItemSnapshot) -> Void)?
@@ -213,7 +214,7 @@ struct MonthCalendarGrid: View {
     private func dayCell(_ date: Date, index: Int, cellHeight: CGFloat) -> some View {
         let dayItems = itemsForDay(date)
         let tentatives = tentativesForDay(date)
-        let whitespace = privacyMode ? nil : DayWhitespace(date: date, items: items, baseRules: baseRules, calendar: calendar, workDays: workDays)
+        let whitespace = privacyMode ? nil : DayWhitespace(date: date, items: items, baseRules: baseRules, calendar: calendar, workDays: workDays, sleepSchedule: sleepSchedule)
         let meterTime = whitespace.map { "\(whitespaceMeterDirection.timeLabel) \($0.durationText(for: whitespaceMeterDirection))" }
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)

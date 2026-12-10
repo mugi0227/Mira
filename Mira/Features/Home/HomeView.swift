@@ -110,6 +110,7 @@ struct HomeView: View {
                         onAddEvent: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: $0) },
                         onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: $0) },
                         workDays: store.workDayResolver,
+                        sleepSchedule: store.sleepSchedule,
                         onMoveItem: { id, date in store.moveItem(id: id, to: date) },
                         onSelectDate: openDay,
                         onSelectItem: { item in if !isFriendView { selectedItem = item } },
@@ -168,7 +169,7 @@ struct HomeView: View {
                             .font(.title2.weight(.semibold))
                         Text(store.whitespaceMeterDirection.explanation)
                         Text("重なる予定は一度だけ数えます。休息や読書などの余白、予定前後のゆとり、誕生日、終日メモは減らしません。時間を使わない予定は、詳細の「時間を使う予定」をオフにできます。")
-                        Text("今月の合計は、過去の日も含むひと月全体の余白です。睡眠時間の個別設定には未対応のため、現在は7:00〜23:00を目安にしています。")
+                        Text("今月の合計は、過去の日も含むひと月全体の余白です。起きる時間と寝る時間は「基本時間」で変更できます。")
                             .font(.footnote)
                             .foregroundStyle(palette.secondaryText)
                     }
@@ -344,7 +345,7 @@ struct HomeView: View {
     }
 
     private var monthGoalStatuses: [WhitespaceGoalStatus] {
-        WhitespaceGoalNudgeEvaluator(workDays: store.workDayResolver).goalStatuses(
+        WhitespaceGoalNudgeEvaluator(workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule).goalStatuses(
             month: store.selectedMonth, now: store.now, items: store.items,
             goals: store.currentMonthGoals, baseRules: store.fetchBaseRules()
         )
@@ -398,16 +399,25 @@ struct HomeView: View {
     }
 
     private var monthHeading: some View {
-        VStack(spacing: 2) {
+        let showsTentative = !isFriendView && store.currentMonthHasTentativeGoals
+        let eventCount = monthItems.filter { $0.kind == .confirmed }.count
+        return VStack(spacing: 2) {
             Text(store.selectedMonth.japaneseMonthTitle)
                 .font(.system(.title2, design: .serif, weight: .medium))
-            Text(monthItems.filter { $0.kind == .confirmed }.count.description + "件の予定")
-                .font(.caption)
-                .foregroundStyle(palette.secondaryText)
+            HStack(spacing: MiraSpacing.xs) {
+                Text("\(eventCount)件の予定")
+                    .foregroundStyle(palette.secondaryText)
+                if showsTentative {
+                    Text("仮の余白")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(palette.accent)
+                }
+            }
+            .font(.caption)
         }
         .foregroundStyle(palette.primaryText)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(store.selectedMonth.japaneseMonthTitle + "、" + monthItems.filter { $0.kind == .confirmed }.count.description + "件の予定")
+        .accessibilityLabel("\(store.selectedMonth.japaneseMonthTitle)、\(eventCount)件の予定" + (showsTentative ? "、仮の余白" : ""))
         .accessibilityIdentifier("homeMonthHeading")
     }
 
@@ -416,9 +426,12 @@ struct HomeView: View {
         let month = MonthKey(date: store.selectedMonth)
         let days = calendar.range(of: .day, in: .month, for: month.firstDay) ?? 1..<31
         let rules = store.fetchBaseRules()
+        let lastDay = month.firstDay.addingDays(days.upperBound - 2, calendar: calendar)
+        let wakeEnd = store.sleepSchedule.wakingWindow(on: lastDay, calendar: calendar).end
+        let items = store.items.filter { $0.startDate < wakeEnd && $0.endDate > month.firstDay }
         let minutes = days.reduce(0) { total, day in
             let date = calendar.date(byAdding: .day, value: day - 1, to: month.firstDay) ?? month.firstDay
-            return total + DayWhitespace(date: date, items: monthItems, baseRules: rules, workDays: store.workDayResolver).availableMinutes
+            return total + DayWhitespace(date: date, items: items, baseRules: rules, workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule).availableMinutes
         }
         return Button { showWhitespaceExplanation = true } label: {
             HStack(alignment: .firstTextBaseline, spacing: MiraSpacing.sm) {

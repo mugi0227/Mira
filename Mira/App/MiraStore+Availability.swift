@@ -60,16 +60,26 @@ extension MiraStore {
         }
     }
 
-    func updateBaseRules(_ rules: [BaseAvailabilityRule]) {
+    @discardableResult
+    func updateBaseRules(_ rules: [BaseAvailabilityRule], sleepSchedule: SleepSchedule? = nil) -> Bool {
+        if let sleepSchedule, !sleepSchedule.isValid || settingsEntity == nil { return false }
         do {
             try replaceBaseRules(with: rules)
+            if let sleepSchedule {
+                settingsEntity?.sleepWakeMinute = sleepSchedule.wakeMinute
+                settingsEntity?.sleepBedtimeMinute = sleepSchedule.bedtimeMinute
+            }
             try context.save()
+            if let sleepSchedule { self.sleepSchedule = sleepSchedule }
             recalculateBalance(for: selectedMonth)
-            toast = rules.isEmpty
+            toast = sleepSchedule != nil ? "基本時間を更新しました" : rules.isEmpty
                 ? "基本時間の設定を外しました"
                 : "基本時間を更新しました。おすすめ配置にも反映できるよ"
+            return true
         } catch {
+            context.rollback()
             toast = "基本時間を変更できませんでした"
+            return false
         }
     }
 

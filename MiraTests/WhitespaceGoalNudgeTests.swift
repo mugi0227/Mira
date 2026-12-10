@@ -110,6 +110,17 @@ final class WhitespaceGoalNudgeTests: XCTestCase {
         XCTAssertTrue(row.suggestions.isEmpty)
     }
 
+    func testGoalSuggestionsUseOvernightWakingHoursWithinTheMonth() throws {
+        let now = TestFixtures.date(day: 30, hour: 0)
+        let schedule = SleepSchedule(wakeMinute: 23 * 60, bedtimeMinute: 2 * 60)
+        let evaluator = WhitespaceGoalNudgeEvaluator(sleepSchedule: schedule)
+        let row = try XCTUnwrap(evaluator.goalStatuses(
+            month: now, now: now, items: [], goals: [goal()], baseRules: []
+        ).first)
+        XCTAssertEqual(row.chances, 3)
+        XCTAssertEqual(row.suggestions.first?.start, now)
+    }
+
     private func evaluate(
         hour: Int,
         month: Date = TestFixtures.date(day: 1),

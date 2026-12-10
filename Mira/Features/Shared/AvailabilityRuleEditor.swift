@@ -288,10 +288,12 @@ struct BaseRulesEditorSheet: View {
 
     let palette: MiraThemePalette
     @State private var rules: [AvailabilityRuleDraft]
+    @State private var sleepSchedule: SleepSchedule
 
-    init(initialRules: [BaseAvailabilityRule], palette: MiraThemePalette) {
+    init(initialRules: [BaseAvailabilityRule], sleepSchedule: SleepSchedule, palette: MiraThemePalette) {
         self.palette = palette
         _rules = State(initialValue: AvailabilityRuleDraft.make(from: initialRules))
+        _sleepSchedule = State(initialValue: sleepSchedule)
     }
 
     var body: some View {
@@ -302,13 +304,19 @@ struct BaseRulesEditorSheet: View {
                         Text("普段、予定を入れたくない時間")
                             .font(.title2.bold())
                             .foregroundStyle(palette.primaryText)
-                        Text("仕事・学校・睡眠などを曜日ごとに設定します。余白や候補日はこの時間を避けます。")
+                        Text("睡眠と、仕事や学校などの時間を設定します。")
                             .font(.body)
                             .foregroundStyle(palette.secondaryText)
                             .lineSpacing(3)
                     }
 
-                    AvailabilityRuleEditor(rules: $rules, palette: palette)
+                    sleepCard
+                    VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+                        Text("曜日ごとの基本時間")
+                            .font(.headline)
+                            .foregroundStyle(palette.primaryText)
+                        AvailabilityRuleEditor(rules: $rules, palette: palette)
+                    }
                 }
                 .padding(MiraSpacing.md)
                 .padding(.bottom, MiraSpacing.xl)
@@ -322,13 +330,48 @@ struct BaseRulesEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        store.updateBaseRules(rules.compactMap(\.domainRule))
-                        dismiss()
+                        if store.updateBaseRules(rules.compactMap(\.domainRule), sleepSchedule: sleepSchedule) {
+                            dismiss()
+                        }
                     }
                     .fontWeight(.semibold)
+                    .disabled(!sleepSchedule.isValid)
                 }
             }
         }
         .tint(palette.accent)
+    }
+
+    private var sleepCard: some View {
+        VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+            Label("睡眠時間", systemImage: "moon.zzz")
+                .font(.headline)
+                .foregroundStyle(palette.primaryText)
+            Text("起きている時間をもとに、余白メーターと予定の空きを計算します。")
+                .font(.subheadline)
+                .foregroundStyle(palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            DatePicker("起きる時間", selection: timeBinding($sleepSchedule.wakeMinute), displayedComponents: .hourAndMinute)
+                .accessibilityIdentifier("sleepWakeTime")
+            DatePicker("寝る時間", selection: timeBinding($sleepSchedule.bedtimeMinute), displayedComponents: .hourAndMinute)
+                .accessibilityIdentifier("sleepBedtime")
+            if !sleepSchedule.isValid {
+                Text("起きる時間と寝る時間を別々に設定してください。")
+                    .font(.footnote)
+                    .foregroundStyle(palette.secondaryText)
+            }
+        }
+        .environment(\.locale, Locale(identifier: "ja_JP"))
+        .environment(\.timeZone, Calendar.mira.timeZone)
+        .miraCard(palette)
+    }
+
+    private func timeBinding(_ minute: Binding<Int>) -> Binding<Date> {
+        Binding {
+            Date(timeIntervalSinceReferenceDate: 0).setting(hour: minute.wrappedValue / 60, minute: minute.wrappedValue % 60)
+        } set: { date in
+            let parts = Calendar.mira.dateComponents([.hour, .minute], from: date)
+            minute.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        }
     }
 }
