@@ -386,7 +386,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(offLabel.contains("仕事の日"))
         saturday.tap()
 
-        let toggle = app.buttons["workDayToggle"]
+        let toggle = element("workDayToggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "オフ")
         XCTAssertTrue(today.label.contains("今日"))
