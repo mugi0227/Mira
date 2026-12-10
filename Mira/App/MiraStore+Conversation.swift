@@ -465,7 +465,7 @@ extension MiraStore {
         do {
             guard let entity = try entity(id: preview.itemID) else { return false }
             guard entity.snapshot.deviceEvent == nil else {
-                toast = "この予定の詳細から「カレンダーで編集」を選んでください"
+                toast = "この予定の詳細から「編集」を選んでください"
                 return false
             }
             guard entity.snapshot == preview.before else {

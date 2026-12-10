@@ -232,6 +232,7 @@ struct MonthCalendarGrid: View {
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
+        let isWorkDay = !privacyMode && workDays.isWorkDay(date, rules: baseRules, calendar: calendar)
         let column = index % 7
         let holiday = showsPublicHolidays ? JapanesePublicHolidays.title(on: date, calendar: calendar) : nil
         let dayInset: CGFloat = privacyMode && friendLevel == .titles ? 0 : 4.5
@@ -277,13 +278,13 @@ struct MonthCalendarGrid: View {
             }
             .frame(height: privacyMode ? 26 : 34)
             .buttonStyle(.plain)
-            .accessibilityLabel("\(date.japaneseShortDate)を開く" + (isToday ? "、今日" : "") + (!privacyMode && workDays.isWorkDay(date, rules: baseRules, calendar: calendar) ? "、仕事の日" : ""))
+            .accessibilityLabel("\(date.japaneseShortDate)を開く" + (isToday ? "、今日" : "") + (isWorkDay ? "、仕事の日" : ""))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("calendar-date-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
             .overlay {
                 if let whitespace, let meterTime {
                     let fraction = whitespace.fraction(for: whitespaceMeterDirection)
-                    WhitespaceRing(fraction: fraction, palette: palette)
+                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette)
                         .frame(width: 32, height: 32)
                         .opacity(isInDisplayedMonth ? 1 : 0.3)
                         .allowsHitTesting(false)
@@ -394,23 +395,11 @@ struct MonthCalendarGrid: View {
         .padding(.horizontal, dayInset)
         .padding(.bottom, 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
-        .overlay(alignment: .bottomTrailing) {
-            if !privacyMode && workDays.isWorkDay(date, rules: baseRules, calendar: calendar) {
-                Image(systemName: WorkDayToggle.symbol(isWorkDay: true))
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 12, height: 11)
-                    .foregroundStyle(palette.secondaryText.opacity(isInDisplayedMonth ? 1 : 0.45))
-                    .padding(6)
-                    .allowsHitTesting(false)
-                    .accessibilityLabel("仕事の日")
-                    .accessibilityIdentifier("workDayMark-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
-            }
-        }
         .background {
-            if isToday || isSelected {
+            if isToday || isSelected || isWorkDay {
                 let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-                shape.fill(isToday ? palette.accentSoft : .clear)
+                let workDayTint = palette.primaryText.opacity(isInDisplayedMonth ? 0.05 : 0.025)
+                shape.fill(isToday ? palette.accentSoft : (isWorkDay ? workDayTint : .clear))
                     .overlay {
                         if isSelected {
                             shape.strokeBorder(palette.accent, lineWidth: 1.5)
@@ -439,7 +428,7 @@ struct MonthCalendarGrid: View {
             return true
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(accessibilityLabel(for: date, items: dayItems, meterTime: meterTime))
+        .accessibilityLabel(accessibilityLabel(for: date, items: dayItems, meterTime: meterTime, isWorkDay: isWorkDay))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("calendar-day-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
         .accessibilityAction(named: "日付を開く") {
@@ -469,26 +458,36 @@ struct MonthCalendarGrid: View {
         return palette.primaryText
     }
 
-    private func accessibilityLabel(for date: Date, items: [CalendarItemSnapshot], meterTime: String?) -> String {
+    private func accessibilityLabel(for date: Date, items: [CalendarItemSnapshot], meterTime: String?, isWorkDay: Bool) -> String {
         let formatter = DateFormatter.mira("M月d日 EEEE")
         let suffix = privacyMode
             ? FriendDayContent(date: date, items: items, baseRules: baseRules, level: friendLevel, calendar: calendar, workDays: workDays).lines.joined(separator: "、")
             : (items.isEmpty ? "予定なし" : items.map(\.title).joined(separator: "、"))
-        let workDayLabel = !privacyMode && workDays.isWorkDay(date, rules: baseRules, calendar: calendar) ? "、仕事の日" : ""
+        let workDayLabel = isWorkDay ? "、仕事の日" : ""
         return "\(formatter.string(from: date))、\(suffix)" + workDayLabel + (meterTime.map { "、\($0)" } ?? "")
     }
 }
 
-private struct WhitespaceRing: View {
+struct WhitespaceRing: View {
     let fraction: Double
+    let direction: WhitespaceMeterDirection
     let palette: MiraThemePalette
 
     var body: some View {
+        let arc = Self.activeArc(fraction: fraction, direction: direction)
         ZStack {
             Circle().stroke(palette.accent.opacity(0.12), lineWidth: 2.5)
-            Circle().trim(from: 0, to: min(1, max(0, fraction)))
+            Circle().trim(from: arc.lowerBound, to: arc.upperBound)
                 .stroke(palette.accent.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+        }
+    }
+
+    static func activeArc(fraction: Double, direction: WhitespaceMeterDirection) -> ClosedRange<Double> {
+        let fraction = min(1, max(0, fraction))
+        return switch direction {
+        case .remaining: (1 - fraction)...1
+        case .occupied: 0...fraction
         }
     }
 }
