@@ -21,8 +21,6 @@ struct MonthCalendarGrid: View {
     var friendLevel: FriendShareLevel = .freeOnly
     var baseRules: [BaseAvailabilityRule] = []
     var openedDate: Date? = nil
-    var onAddEvent: ((Date) -> Void)?
-    var onOpenTimeline: ((Date) -> Void)?
     var workDays = WorkDayResolver()
     var onMoveItem: ((UUID, Date) -> Void)?
     var onSelectDate: ((Date) -> Void)?
@@ -81,27 +79,13 @@ struct MonthCalendarGrid: View {
                                 .frame(minWidth: 0, maxWidth: .infinity)
                         }
                     }
-                    if !privacyMode || friendLevel == .busyTimes {
-                        let agendaDate = !privacyMode && displayOptions?.alwaysShowsAgenda == true ? selectedDate : openedDate
-                        let weekDate = agendaDate.flatMap { date in
+                    if privacyMode && friendLevel == .busyTimes {
+                        let weekDate = openedDate.flatMap { date in
                             days[week * 7..<week * 7 + 7].contains(where: { calendar.isDate($0, inSameDayAs: date) }) ? date : nil
                         }
                         InlineDayPanelSlot(date: weekDate) { date in
-                            if privacyMode {
-                                friendBusyDayPanel(date)
-                                    .padding(MiraSpacing.md)
-                            } else {
-                                InlineDayPanel(
-                                    date: date, items: itemsForDay(date), palette: palette,
-                                    onAdd: { onAddEvent?(date) },
-                                    onOpenTimeline: { onOpenTimeline?(date) },
-                                    onSelectItem: { onSelectItem?($0) },
-                                    workIntervals: workDays.intervals(on: date, rules: baseRules, calendar: calendar),
-                                    workDayAccessory: { AnyView(WorkDayToggle(date: date, palette: palette)) },
-                                    displayOptions: displayOptions
-                                )
-                                .padding(16)
-                            }
+                            friendBusyDayPanel(date)
+                                .padding(MiraSpacing.md)
                         }
                     }
                 }

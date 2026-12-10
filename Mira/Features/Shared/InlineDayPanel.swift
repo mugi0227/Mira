@@ -1,21 +1,37 @@
 import SwiftUI
 
-struct InlineDayPanel: View {
+struct DayPanelHeightLimit: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let panel = subviews.first else { return .zero }
+        let size = panel.sizeThatFits(ProposedViewSize(width: proposal.width, height: maxHeight))
+        return CGSize(width: size.width, height: min(size.height, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading,
+                              proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+struct SelectedDayPanel: View {
     let date: Date
     let items: [CalendarItemSnapshot]
     let palette: MiraThemePalette
     let onAdd: () -> Void
     let onOpenTimeline: () -> Void
     let onSelectItem: (CalendarItemSnapshot) -> Void
-    var workIntervals: [DateInterval] = []
-    var workDayAccessory: (() -> AnyView)? = nil
-    var displayOptions: CalendarDisplayOptions? = nil
+    let workIntervals: [DateInterval]
+    let displayOptions: CalendarDisplayOptions
+    private let rowSpacing = MiraSpacing.xs
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Text(DateFormatter.mira("M月d日(E)").string(from: date))
+                Text(DateFormatter.mira("yyyy年M月d日(E)").string(from: date))
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button(action: onAdd) {
                     Image(systemName: "plus")
@@ -24,58 +40,6 @@ struct InlineDayPanel: View {
                 .accessibilityLabel("\(date.japaneseShortDate)に予定を追加")
                 .accessibilityIdentifier("inlineDayAdd")
             }
-
-            if let workDayAccessory { workDayAccessory() }
-
-            Button(action: onOpenTimeline) {
-                VStack(spacing: 8) {
-                    GeometryReader { geometry in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(palette.primaryText.opacity(0.06))
-                            ForEach(Array(workIntervals.enumerated()), id: \.offset) { _, interval in
-                                let start = Calendar.mira.startOfDay(for: date)
-                                let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
-                                let length = end.timeIntervalSince(start)
-                                let lower = max(0, min(1, interval.start.timeIntervalSince(start) / length))
-                                let upper = max(lower, min(1, interval.end.timeIntervalSince(start) / length))
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(palette.secondaryText.opacity(0.3))
-                                    .frame(width: geometry.size.width * (upper - lower))
-                                    .offset(x: geometry.size.width * lower)
-                            }
-                            ForEach(items.filter { $0.countsAgainstWhitespace && $0.exactTimeKnown }) { item in
-                                let start = Calendar.mira.startOfDay(for: date)
-                                let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
-                                let length = end.timeIntervalSince(start)
-                                let lower = max(0, min(1, item.startDate.timeIntervalSince(start) / length))
-                                let upper = max(lower, min(1, item.endDate.timeIntervalSince(start) / length))
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(item.colorTag == nil ? palette.accent.opacity(0.65) : palette.color(for: item))
-                                    .frame(width: max(2, geometry.size.width * (upper - lower)))
-                                    .offset(x: geometry.size.width * lower)
-                            }
-                        }
-                    }
-                    .frame(height: 16)
-                    HStack {
-                        Text("0時")
-                        Spacer()
-                        Text("12時")
-                        Spacer()
-                        Text("24時")
-                    }
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(palette.secondaryText)
-                }
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(date.japaneseShortDate)の時間割を開く、予定\(items.count)件")
-            .accessibilityValue(workIntervals.map {
-                "仕事 \(workTime($0))"
-            }.joined(separator: "、"))
-            .accessibilityIdentifier("inlineDayTimeBar")
 
             ForEach(Array(workIntervals.enumerated()), id: \.offset) { index, interval in
                 Text("仕事  \(workTime(interval))")
@@ -94,29 +58,100 @@ struct InlineDayPanel: View {
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("inlineDayEmpty")
             } else {
-                if let limit = displayOptions?.agendaHeight, items.count > limit {
+                let limit = displayOptions.agendaHeight
+                ViewThatFits(in: .vertical) {
+                    eventRows
+                        .fixedSize(horizontal: false, vertical: true)
                     ScrollView {
                         eventRows
                     }
-                    .frame(maxHeight: CGFloat(limit * 44 + (limit - 1) * 16))
-                } else {
-                    eventRows
+                    .accessibilityIdentifier("selectedDayEventScroll")
+                }
+                .frame(maxHeight: items.count > limit ? CGFloat(limit * 44) + CGFloat(limit - 1) * rowSpacing : nil)
+                .id(Calendar.mira.startOfDay(for: date))
+            }
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MiraSpacing.sm) {
+                    WorkDayToggle(date: date, palette: palette)
+                        .fixedSize(horizontal: true, vertical: false)
+                    timeBar.frame(minWidth: 100)
+                }
+                VStack(alignment: .leading, spacing: MiraSpacing.xs) {
+                    WorkDayToggle(date: date, palette: palette)
+                    timeBar
                 }
             }
         }
         .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 20)
+        .padding(.vertical, MiraSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(palette.cardBorder, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(date.japaneseShortDate)の予定")
         .accessibilityIdentifier("inlineDayPanel")
     }
 
+    private var timeBar: some View {
+        Button(action: onOpenTimeline) {
+            VStack(spacing: 8) {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(palette.primaryText.opacity(0.06))
+                        ForEach(Array(workIntervals.enumerated()), id: \.offset) { _, interval in
+                            let start = Calendar.mira.startOfDay(for: date)
+                            let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
+                            let length = end.timeIntervalSince(start)
+                            let lower = max(0, min(1, interval.start.timeIntervalSince(start) / length))
+                            let upper = max(lower, min(1, interval.end.timeIntervalSince(start) / length))
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(palette.secondaryText.opacity(0.3))
+                                .frame(width: geometry.size.width * (upper - lower))
+                                .offset(x: geometry.size.width * lower)
+                        }
+                        ForEach(items.filter { $0.countsAgainstWhitespace && $0.exactTimeKnown }) { item in
+                            let start = Calendar.mira.startOfDay(for: date)
+                            let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
+                            let length = end.timeIntervalSince(start)
+                            let lower = max(0, min(1, item.startDate.timeIntervalSince(start) / length))
+                            let upper = max(lower, min(1, item.endDate.timeIntervalSince(start) / length))
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(item.colorTag == nil ? palette.accent.opacity(0.65) : palette.color(for: item))
+                                .frame(width: max(2, geometry.size.width * (upper - lower)))
+                                .offset(x: geometry.size.width * lower)
+                        }
+                    }
+                }
+                .frame(height: 16)
+                HStack {
+                    Text("0時")
+                    Spacer()
+                    Text("12時")
+                    Spacer()
+                    Text("24時")
+                }
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(palette.secondaryText)
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(date.japaneseShortDate)の時間割を開く、予定\(items.count)件")
+        .accessibilityValue(workIntervals.map {
+            "仕事 \(workTime($0))"
+        }.joined(separator: "、"))
+        .accessibilityIdentifier("inlineDayTimeBar")
+    }
+
     private var eventRows: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: rowSpacing) {
             ForEach(items) { item in
                 Button { onSelectItem(item) } label: {
                     HStack(alignment: .top, spacing: 12) {
@@ -126,15 +161,21 @@ struct InlineDayPanel: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.title).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
-                                .lineLimit(item.kind == .confirmed && !item.countsAgainstWhitespace ? displayOptions?.memoLines : nil)
-                            Text((displayOptions?.timeDescription(for: item) ?? item.timeDescription) + duration(for: item))
+                                .lineLimit(item.kind == .confirmed && !item.countsAgainstWhitespace ? displayOptions.memoLines : nil)
+                            Text(displayOptions.timeDescription(for: item) + duration(for: item))
                                 .font(.caption)
                                 .foregroundStyle(palette.secondaryText)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.secondaryText)
+                            .frame(maxHeight: .infinity)
+                            .accessibilityHidden(true)
                     }
                     .frame(minHeight: 44)
+                    .fixedSize(horizontal: false, vertical: true)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -145,8 +186,7 @@ struct InlineDayPanel: View {
     }
 
     private func workTime(_ interval: DateInterval) -> String {
-        let options = displayOptions ?? CalendarDisplayOptions()
-        return "\(options.time(interval.start))–\(options.time(interval.end))"
+        "\(displayOptions.time(interval.start))–\(displayOptions.time(interval.end))"
     }
 
     private func duration(for item: CalendarItemSnapshot) -> String {

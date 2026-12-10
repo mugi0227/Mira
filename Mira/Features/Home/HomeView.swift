@@ -29,97 +29,26 @@ struct HomeView: View {
         friendRecipient.map { store.friendShareLevel(for: $0) } ?? .freeOnly
     }
 
+    private var agendaDate: Date? {
+        guard !isFriendView else { return nil }
+        return store.calendarDisplayOptions.alwaysShowsAgenda ? store.selectedDate : openedDate
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { viewport in
-                ScrollView {
-                    // The calendar leads; everything else is secondary and sits below
-                    // it, while talking to Mira lives in the tab bar.
-                    VStack(spacing: MiraSpacing.lg) {
-                        monthHeader
-                            .padding(.horizontal, screenInset)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
-
-                        if isFriendView {
-                            friendViewBanner
-                                .padding(.horizontal, screenInset)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                        }
-
-                        MonthCalendarGrid(
-                            month: store.selectedMonth,
-                            selectedDate: Binding(
-                                get: { store.selectedDate },
-                                set: { store.selectedDate = $0 }
-                            ),
-                            items: store.items,
-                            palette: palette,
-                            preferredHeight: palette.isCatSkin
-                                ? viewport.size.height - monthHeaderHeight - MiraSpacing.md - MiraSpacing.lg - scrollFadeHeight - MiraSpacing.xs
-                                : nil,
-                            weekStartDay: store.weekStartDay,
-                            whitespaceMeterDirection: store.whitespaceMeterDirection,
-                            displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
-                            showsPublicHolidays: store.showsPublicHolidays,
-                            referenceDate: store.now,
-                            showsEventStartTime: store.calendarDisplayOptions.showsStartTime,
-                            allowsDragging: !isFriendView,
-                            privacyMode: isFriendView,
-                            friendLevel: friendLevel,
-                            baseRules: store.fetchBaseRules(),
-                            openedDate: openedDate,
-                            onAddEvent: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: $0) },
-                            onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: $0) },
-                            workDays: store.workDayResolver,
-                            onMoveItem: { id, date in store.moveItem(id: id, to: date) },
-                            onSelectDate: openDay,
-                            onSelectItem: { item in if !isFriendView { selectedItem = item } }
-                        )
-                        .simultaneousGesture(
-                            monthSwipe(vertical: false),
-                            isEnabled: palette.isCatSkin || !store.calendarDisplayOptions.pagesVertically
-                        )
-                        .padding(.horizontal, palette.isCatSkin ? screenInset : 0)
-
-                        if !isFriendView {
-                            whitespaceSummary
-                                .padding(.horizontal, screenInset)
-
-                            nextStepCard
-                                .padding(.horizontal, screenInset)
-
-                            progressSummary
-                                .padding(.horizontal, screenInset)
-                        }
+        GeometryReader { viewport in
+            VStack(spacing: 0) {
+                calendarScroll
+                if let date = agendaDate {
+                    DayPanelHeightLimit(maxHeight: viewport.size.height * 0.5) {
+                        dayPanel(for: date)
                     }
-                    .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
-                    .padding(.top, MiraSpacing.xs)
-                    .padding(.bottom, MiraSpacing.lg)
+                    .padding(.horizontal, screenInset)
+                    .padding(.vertical, MiraSpacing.xs)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                .safeAreaPadding(.bottom, palette.isCatSkin ? 0 : 80)
-                // A scroll view's layout frame alone does not contain its drawing.
-                .scrollClipDisabled()
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            colors: [.white.opacity(1 - topFadeAmount), .white],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: scrollFadeHeight)
-                        Color.white
-                    }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    let offset = geometry.contentOffset.y + geometry.contentInsets.top
-                    return min(1, max(0, offset / MiraSpacing.lg))
-                } action: { _, amount in
-                    topFadeAmount = amount
-                }
-                .accessibilityIdentifier("homeScroll")
             }
-            .ignoresSafeArea(.container, edges: palette.isCatSkin ? [] : .bottom)
         }
+        .ignoresSafeArea(.container, edges: palette.isCatSkin || agendaDate != nil ? [] : .bottom)
         .miraScreenBackground(palette)
         .sheet(isPresented: $showWhitespaceExplanation) {
             NavigationStack {
@@ -191,6 +120,111 @@ struct HomeView: View {
         .task(id: MonthKey(date: store.selectedMonth)) {
             await store.refreshDeviceCalendar(around: store.selectedMonth)
         }
+    }
+
+    private var calendarScroll: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                // The calendar leads; everything else is secondary and sits below
+                // it, while talking to Mira lives in the tab bar.
+                VStack(spacing: MiraSpacing.lg) {
+                    monthHeader
+                        .padding(.horizontal, screenInset)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { monthHeaderHeight = $0 }
+
+                    if isFriendView {
+                        friendViewBanner
+                            .padding(.horizontal, screenInset)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+
+                    MonthCalendarGrid(
+                        month: store.selectedMonth,
+                        selectedDate: Binding(
+                            get: { store.selectedDate },
+                            set: { store.selectedDate = $0 }
+                        ),
+                        items: store.items,
+                        palette: palette,
+                        preferredHeight: palette.isCatSkin
+                            ? viewport.size.height - monthHeaderHeight - MiraSpacing.md - MiraSpacing.lg - scrollFadeHeight - MiraSpacing.xs
+                            : nil,
+                        weekStartDay: store.weekStartDay,
+                        whitespaceMeterDirection: store.whitespaceMeterDirection,
+                        displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
+                        showsPublicHolidays: store.showsPublicHolidays,
+                        referenceDate: store.now,
+                        showsEventStartTime: store.calendarDisplayOptions.showsStartTime,
+                        allowsDragging: !isFriendView,
+                        privacyMode: isFriendView,
+                        friendLevel: friendLevel,
+                        baseRules: store.fetchBaseRules(),
+                        openedDate: agendaDate ?? openedDate,
+                        workDays: store.workDayResolver,
+                        onMoveItem: { id, date in store.moveItem(id: id, to: date) },
+                        onSelectDate: openDay,
+                        onSelectItem: { item in if !isFriendView { selectedItem = item } }
+                    )
+                    .simultaneousGesture(
+                        monthSwipe(vertical: false),
+                        isEnabled: palette.isCatSkin || !store.calendarDisplayOptions.pagesVertically
+                    )
+                    .padding(.horizontal, palette.isCatSkin ? screenInset : 0)
+
+                    if !isFriendView {
+                        whitespaceSummary
+                            .padding(.horizontal, screenInset)
+
+                        nextStepCard
+                            .padding(.horizontal, screenInset)
+
+                        progressSummary
+                            .padding(.horizontal, screenInset)
+                    }
+                }
+                .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
+                .padding(.top, MiraSpacing.xs)
+                .padding(.bottom, MiraSpacing.lg)
+            }
+            .safeAreaPadding(.bottom, palette.isCatSkin || agendaDate != nil ? 0 : 80)
+            // A scroll view's layout frame alone does not contain its drawing.
+            .scrollClipDisabled()
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [.white.opacity(1 - topFadeAmount), .white],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: scrollFadeHeight)
+                    Color.white
+                }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                return min(1, max(0, offset / MiraSpacing.lg))
+            } action: { _, amount in
+                topFadeAmount = amount
+            }
+            .accessibilityIdentifier("homeScroll")
+        }
+    }
+
+    private func dayPanel(for date: Date) -> some View {
+        let items = store.items.filter { $0.overlapsDay(date) }.sorted { lhs, rhs in
+            if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
+            return lhs.startDate < rhs.startDate
+        }
+        return SelectedDayPanel(
+            date: date,
+            items: items,
+            palette: palette,
+            onAdd: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: date) },
+            onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: date) },
+            onSelectItem: { selectedItem = $0 },
+            workIntervals: store.workDayResolver.intervals(on: date, rules: store.fetchBaseRules()),
+            displayOptions: store.calendarDisplayOptions
+        )
     }
 
     private var monthItems: [CalendarItemSnapshot] {
