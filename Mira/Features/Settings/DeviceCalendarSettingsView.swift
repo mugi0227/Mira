@@ -100,23 +100,14 @@ struct DeviceCalendarActionView: View {
     @Environment(MiraStore.self) private var store
     let item: CalendarItemSnapshot
     let palette: MiraThemePalette
-    @State private var editingEvent: EKEvent?
-    @State private var isEditorPresented = false
-
     private var current: CalendarItemSnapshot { store.items.first { $0.id == item.id } ?? item }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MiraSpacing.sm) {
-            if let reference = current.deviceEvent {
+            if current.deviceEvent != nil {
                 Label("iPhoneカレンダーの予定", systemImage: "calendar.badge.checkmark")
-                Text("変更と削除はカレンダー編集画面に反映されます。繰り返す予定は変更する範囲をそこで選べます。")
+                Text("上部の「編集」からカレンダー編集画面を開けます。繰り返す予定は変更する範囲をそこで選べます。")
                     .font(.caption).foregroundStyle(palette.secondaryText)
-                Button("カレンダーで編集") {
-                    editingEvent = store.deviceCalendarService.event(for: reference)
-                    if editingEvent != nil { isEditorPresented = true }
-                    else { store.toast = "予定を取得できません。カレンダー接続を確認してください。" }
-                }
-                .frame(minHeight: 44)
             } else if !store.demoModeEnabled && current.countsAgainstWhitespace {
                 if store.deviceCalendarService.enabled,
                    store.deviceCalendarService.hasAccess,
@@ -134,17 +125,10 @@ struct DeviceCalendarActionView: View {
             }
         }
         .foregroundStyle(palette.primaryText)
-        .sheet(isPresented: $isEditorPresented, onDismiss: {
-            Task { await store.refreshDeviceCalendar(around: current.startDate, through: current.endDate) }
-        }) {
-            if let editingEvent {
-                DeviceEventEditor(eventStore: store.deviceCalendarService.eventStore, event: editingEvent)
-            }
-        }
     }
 }
 
-private struct DeviceEventEditor: UIViewControllerRepresentable {
+struct DeviceEventEditor: UIViewControllerRepresentable {
     @Environment(\.dismiss) private var dismiss
     let eventStore: EKEventStore
     let event: EKEvent

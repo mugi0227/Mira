@@ -21,6 +21,20 @@ final class DayWhitespaceTests: XCTestCase {
         XCTAssertEqual(partial.durationText(for: .occupied), "4時間")
     }
 
+    func testRingFillsAndDrainsFromTheTopClockwise() {
+        let days = [
+            measure([]),
+            measure([TestFixtures.event(day: 2, hour: 10, duration: 4)]),
+            measure([TestFixtures.event(day: 2, hour: 10, duration: 12)]),
+            measure([TestFixtures.event(day: 2, hour: 7, duration: 16)])
+        ]
+
+        XCTAssertEqual(days.map { WhitespaceRing.activeArc(fraction: $0.fraction(for: .remaining), direction: .remaining) },
+                       [0...1, 0.25...1, 0.75...1, 1...1])
+        XCTAssertEqual(days.map { WhitespaceRing.activeArc(fraction: $0.fraction(for: .occupied), direction: .occupied) },
+                       [0...0, 0...0.25, 0...0.75, 0...1])
+    }
+
     func testWorkAndOverlappingEventsAreOnlyCountedOnce() {
         let events = [TestFixtures.event(day: 2, hour: 10, duration: 2),
                       TestFixtures.event(day: 2, hour: 17, duration: 3)]

@@ -1,3 +1,4 @@
+import EventKit
 import SwiftUI
 
 struct EventDetailSheet: View {
@@ -21,6 +22,14 @@ struct EventDetailSheet: View {
     @State private var previewedMarginIDs: Set<UUID> = []
     @State private var marginMinutes: Int
     @State private var occupiesTime: Bool
+    @State private var editingLocalEvent = false
+    @State private var editingDeviceEvent: DeviceEditorSelection?
+    @State private var editRestriction: String?
+
+    private struct DeviceEditorSelection: Identifiable {
+        let id = UUID()
+        let event: EKEvent
+    }
 
     init(item: CalendarItemSnapshot, palette: MiraThemePalette) {
         self.originalItem = item
@@ -102,9 +111,31 @@ struct EventDetailSheet: View {
             .navigationTitle("詳細")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("閉じる") { dismiss() }
                 }
+                if item.kind == .confirmed || item.deviceEvent != nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("編集", action: startEditing)
+                            .accessibilityIdentifier("eventDetailEdit")
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $editingLocalEvent) {
+                LocalEventEditor(item: item, palette: palette)
+            }
+            .sheet(item: $editingDeviceEvent, onDismiss: {
+                Task { await store.refreshDeviceCalendar(around: item.startDate, through: item.endDate) }
+            }) { selection in
+                DeviceEventEditor(eventStore: store.deviceCalendarService.eventStore, event: selection.event)
+            }
+            .alert("この予定は編集できません", isPresented: Binding(
+                get: { editRestriction != nil },
+                set: { if !$0 { editRestriction = nil } }
+            ), presenting: editRestriction) { _ in
+                Button("詳細に戻る", role: .cancel) {}
+            } message: { reason in
+                Text(reason)
             }
             .confirmationDialog("時間を取る予定に変更しますか？", isPresented: $showOccupancyConfirmation) {
                 Button("影響を承認して変更") {
@@ -127,6 +158,29 @@ struct EventDetailSheet: View {
             }
         }
         .tint(palette.accent)
+    }
+
+    private func startEditing() {
+        guard let reference = item.deviceEvent else {
+            editingLocalEvent = true
+            return
+        }
+        let service = store.deviceCalendarService
+        if !service.hasAccess {
+            editRestriction = "設定アプリで、Miraにカレンダーのフルアクセスを許可してください。"
+        } else if let event = service.event(for: reference) {
+            if event.calendar?.allowsContentModifications != true {
+                editRestriction = "このiPhoneカレンダーは読み取り専用です。"
+            } else if event.status == .canceled {
+                editRestriction = "この予定はキャンセルされています。"
+            } else if event.organizer?.isCurrentUser == false {
+                editRestriction = "招待された予定は、主催者だけが編集できます。"
+            } else {
+                editingDeviceEvent = DeviceEditorSelection(event: event)
+            }
+        } else {
+            editRestriction = "iPhoneカレンダーに予定が見つかりません。カレンダーを更新してからもう一度お試しください。"
+        }
     }
 
     private var header: some View {
@@ -214,7 +268,7 @@ struct EventDetailSheet: View {
 
     private var detailCard: some View {
         VStack(spacing: MiraSpacing.sm) {
-            DetailRow(symbol: "calendar", title: "日付", value: item.startDate.japaneseDayTitle, palette: palette)
+            DetailRow(symbol: "calendar", title: "日付", value: dateDescription, palette: palette)
             Divider().overlay(palette.primaryText.opacity(0.08))
             DetailRow(
                 symbol: item.exactTimeKnown ? "clock" : "clock.badge.questionmark",
@@ -249,6 +303,13 @@ struct EventDetailSheet: View {
             }
         }
         .miraCard(palette)
+    }
+
+    private var dateDescription: String {
+        let end = item.isAllDay ? item.endDate.addingTimeInterval(-1) : item.endDate
+        return Calendar.mira.isDate(item.startDate, inSameDayAs: end)
+            ? item.startDate.japaneseDayTitle
+            : "\(item.startDate.japaneseDayTitle) – \(end.japaneseDayTitle)"
     }
 
     private var loadCard: some View {
