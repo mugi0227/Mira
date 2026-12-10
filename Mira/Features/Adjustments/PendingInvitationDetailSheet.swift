@@ -22,6 +22,7 @@ struct PendingInvitationDetailSheet: View {
             ScrollView {
                 VStack(spacing: MiraSpacing.lg) {
                     header
+                    sourceMessageCard
                     candidateCard
                     impactCard
                     actions
@@ -63,7 +64,10 @@ struct PendingInvitationDetailSheet: View {
             } message: {
                 Text(reviewMessage)
             }
-            .sheet(isPresented: $showDeclineDraft) {
+            .sheet(isPresented: $showDeclineDraft, onDismiss: {
+                store.hostsDeclineDraftLocally = false
+                store.activeDeclineDraft = nil
+            }) {
                 DeclineDraftSheet(palette: palette)
             }
             .sheet(isPresented: $showConversationHistory) {
@@ -71,6 +75,7 @@ struct PendingInvitationDetailSheet: View {
             }
         }
         .tint(palette.accent)
+        .onDisappear { store.hostsDeclineDraftLocally = false }
     }
 
     private var header: some View {
@@ -96,6 +101,25 @@ struct PendingInvitationDetailSheet: View {
             Spacer(minLength: 0)
         }
         .miraCard(palette)
+    }
+
+    @ViewBuilder
+    private var sourceMessageCard: some View {
+        if let memo = invitation.memo?.trimmingCharacters(in: .whitespacesAndNewlines), !memo.isEmpty {
+            VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+                Label("届いた文面", systemImage: "text.bubble")
+                    .font(.headline)
+                    .foregroundStyle(palette.primaryText)
+                Text(memo)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .miraCard(palette)
+            .accessibilityIdentifier("invitationSourceMessage")
+        }
     }
 
     private var candidateCard: some View {
@@ -214,9 +238,14 @@ struct PendingInvitationDetailSheet: View {
             .tint(palette.accent)
 
             Button {
+                store.hostsDeclineDraftLocally = true
                 Task {
                     await store.prepareDeclineDraft(for: invitation)
-                    showDeclineDraft = true
+                    if store.activeDeclineDraft == nil {
+                        store.hostsDeclineDraftLocally = false
+                    } else {
+                        showDeclineDraft = true
+                    }
                 }
             } label: {
                 Label("断り文を作る", systemImage: "text.bubble")
