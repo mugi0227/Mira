@@ -1,20 +1,5 @@
 import SwiftUI
 
-struct DayPanelHeightLimit: Layout {
-    let maxHeight: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let panel = subviews.first else { return .zero }
-        let size = panel.sizeThatFits(ProposedViewSize(width: proposal.width, height: maxHeight))
-        return CGSize(width: size.width, height: min(size.height, maxHeight))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading,
-                              proposal: ProposedViewSize(bounds.size))
-    }
-}
-
 private struct AgendaScrollViewport: Layout {
     let rowHeight: CGFloat
     let rowSpacing: CGFloat
@@ -71,32 +56,8 @@ struct SelectedDayPanel: View {
                     .accessibilityIdentifier("inlineDayWork-\(index)")
             }
 
-            if items.isEmpty && workIntervals.isEmpty {
-                Text("予定なし。ゆっくり過ごせる一日です。")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.secondaryText)
-                    .padding(.vertical, 8)
-                    .accessibilityIdentifier("inlineDayEmpty")
-            } else {
-                let limit = displayOptions.agendaHeight
-                ViewThatFits(in: .vertical) {
-                    eventRows
-                        .fixedSize(horizontal: false, vertical: true)
-                    AgendaScrollViewport(rowHeight: minimumRowHeight, rowSpacing: rowSpacing, rowLimit: limit) {
-                        GeometryReader { viewport in
-                            ScrollView {
-                                eventRows
-                            }
-                            .contentMargins(.bottom, max(0, viewport.size.height - lastRowHeight), for: .scrollContent)
-                            .scrollTargetBehavior(.viewAligned)
-                            .clipped()
-                            .accessibilityIdentifier("selectedDayEventScroll")
-                        }
-                    }
-                }
-                .frame(maxHeight: items.count > limit ? CGFloat(limit) * (minimumRowHeight + rowSpacing) - rowSpacing : nil)
-                .id(Calendar.mira.startOfDay(for: date))
-            }
+            agenda
+                .frame(maxHeight: .infinity, alignment: .topLeading)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: MiraSpacing.sm) {
@@ -113,7 +74,7 @@ struct SelectedDayPanel: View {
         .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20)
@@ -123,6 +84,40 @@ struct SelectedDayPanel: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(date.japaneseShortDate)の予定")
         .accessibilityIdentifier("inlineDayPanel")
+    }
+
+    @ViewBuilder
+    private var agenda: some View {
+        if items.isEmpty {
+            if workIntervals.isEmpty {
+                Text("予定なし。ゆっくり過ごせる一日です。")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.secondaryText)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("inlineDayEmpty")
+            } else {
+                Color.clear.accessibilityHidden(true)
+            }
+        } else {
+            let limit = displayOptions.agendaHeight
+            ViewThatFits(in: .vertical) {
+                eventRows
+                    .fixedSize(horizontal: false, vertical: true)
+                AgendaScrollViewport(rowHeight: minimumRowHeight, rowSpacing: rowSpacing, rowLimit: limit) {
+                    GeometryReader { viewport in
+                        ScrollView {
+                            eventRows
+                        }
+                        .contentMargins(.bottom, max(0, viewport.size.height - lastRowHeight), for: .scrollContent)
+                        .scrollTargetBehavior(.viewAligned)
+                        .clipped()
+                        .accessibilityIdentifier("selectedDayEventScroll")
+                    }
+                }
+            }
+            .frame(maxHeight: items.count > limit ? CGFloat(limit) * (minimumRowHeight + rowSpacing) - rowSpacing : nil)
+            .id(Calendar.mira.startOfDay(for: date))
+        }
     }
 
     private var timeBar: some View {

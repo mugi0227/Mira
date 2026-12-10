@@ -40,12 +40,11 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 calendarScroll
                 if let date = agendaDate {
-                    DayPanelHeightLimit(maxHeight: viewport.size.height * 0.40) {
-                        dayPanel(for: date)
-                    }
-                    .padding(.horizontal, screenInset)
-                    .padding(.vertical, MiraSpacing.xs)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    dayPanel(for: date)
+                        .frame(height: viewport.size.height * 0.40)
+                        .padding(.horizontal, screenInset)
+                        .padding(.vertical, MiraSpacing.xs)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }

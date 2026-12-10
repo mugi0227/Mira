@@ -210,6 +210,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         assertPanelPinned(panel)
         assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
         XCTAssertLessThan(app.buttons["calendar-date-2026-09-09"].frame.minY - day.frame.minY, expandedRowHeight)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 1)
         capture("panel-busy")
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(event.exists)
@@ -330,6 +331,7 @@ final class HomeWhitespaceUITests: XCTestCase {
             if index == 1 {
                 XCTAssertEqual(rows.count, 3)
                 XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))
+                assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
                 capture("panel-several-events")
             }
         }
@@ -369,6 +371,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-date-\(lastDay)"].isHittable, file: file, line: line)
         XCTAssertGreaterThanOrEqual(grid.frame.minY, scroll.frame.minY - 2, file: file, line: line)
         XCTAssertLessThanOrEqual(grid.frame.maxY, scroll.frame.maxY + 2, file: file, line: line)
+        let panelGap = element("inlineDayPanel").frame.minY - grid.frame.maxY
+        XCTAssertEqual(panelGap, 16, accuracy: 2, file: file, line: line)
     }
 
     private func launchHome(theme: String) {
