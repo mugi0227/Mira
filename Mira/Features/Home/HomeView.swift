@@ -1,4 +1,46 @@
 import SwiftUI
+import UIKit
+
+private struct MonthHeaderPan: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onEnded: (CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.isEnabled = isEnabled
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        onEnded(recognizer.translation(in: nil))
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: nil)
+            return abs(velocity.y) > abs(velocity.x)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            guard let scrollView = otherGestureRecognizer.view as? UIScrollView else { return false }
+            return otherGestureRecognizer === scrollView.panGestureRecognizer
+        }
+    }
+}
 
 struct HomeView: View {
     @Environment(MiraStore.self) private var store
@@ -69,7 +111,7 @@ struct HomeView: View {
                         onSelectItem: { item in if !isFriendView { selectedItem = item } }
                     )
                     .simultaneousGesture(
-                        monthSwipe(vertical: false),
+                        horizontalMonthSwipe,
                         isEnabled: !store.calendarDisplayOptions.pagesVertically
                     )
 
@@ -297,16 +339,20 @@ struct HomeView: View {
         }
         .foregroundStyle(palette.accent)
         .contentShape(Rectangle())
-        .simultaneousGesture(monthSwipe(vertical: true), isEnabled: vertical)
+        .gesture(MonthHeaderPan(isEnabled: vertical) { translation in
+            pageMonth(primary: translation.y, secondary: translation.x)
+        })
     }
 
-    private func monthSwipe(vertical: Bool) -> some Gesture {
+    private var horizontalMonthSwipe: some Gesture {
         DragGesture(minimumDistance: 26).onEnded { drag in
-            let primary = vertical ? drag.translation.height : drag.translation.width
-            let secondary = vertical ? drag.translation.width : drag.translation.height
-            guard abs(primary) > 44, abs(primary) > abs(secondary) * 1.5 else { return }
-            changeMonth(by: primary < 0 ? 1 : -1)
+            pageMonth(primary: drag.translation.width, secondary: drag.translation.height)
         }
+    }
+
+    private func pageMonth(primary: CGFloat, secondary: CGFloat) {
+        guard abs(primary) > 44, abs(primary) > abs(secondary) * 1.5 else { return }
+        changeMonth(by: primary < 0 ? 1 : -1)
     }
 
     private var monthHeading: some View {
