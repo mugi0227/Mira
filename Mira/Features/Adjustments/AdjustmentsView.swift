@@ -13,10 +13,10 @@ struct AdjustmentsView: View {
         VStack(spacing: 0) {
             HStack(spacing: MiraSpacing.md) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("会いたい時間を、心地よく")
+                    Text("会う日を、すっと決める")
                         .font(.title3.bold())
                         .foregroundStyle(palette.primaryText)
-                    Text("日程も、返事待ちも、ここでひと息。")
+                    Text("候補を送る → 返事待ち → 日程を確定")
                         .font(.subheadline)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -103,7 +103,7 @@ struct AdjustmentsView: View {
                     Text("新しい日程を探す")
                         .font(.headline)
                         .foregroundStyle(palette.primaryText)
-                    Text("Miraが良い候補を先に選び、カレンダー上で追加・削除できます。")
+                    Text("Miraが候補を選びます。\nカレンダーで整えて送るだけ。")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -200,45 +200,77 @@ private struct AdjustmentRow: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(palette.primaryText)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(session.title)
-                    .font(.headline)
-                    .foregroundStyle(palette.primaryText)
-                if session.status != .confirmed {
-                    Text("候補 \(session.candidates.filter { $0.status == .held }.count)件" + contactSuffix)
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryText)
-                } else if let name = session.contactName, !name.isEmpty {
-                    Text(name)
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.title)
+                        .font(.headline)
+                        .foregroundStyle(palette.primaryText)
+                    if let detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
                 }
-                if session.status == .draft {
-                    Label("自分が送る番・未送信", systemImage: "paperplane")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(palette.accent)
-                } else if session.status == .waiting {
-                    Label("相手の返事待ち", systemImage: "clock")
-                        .font(.caption2)
-                        .foregroundStyle(palette.warning)
-                } else if session.status == .confirmed {
-                    Label("確定済み", systemImage: "checkmark.circle")
-                        .font(.caption2)
-                        .foregroundStyle(palette.success)
-                }
-                if let deadline = session.responseDeadline {
-                    Label("返事期限 \(deadline.japaneseShortDate)", systemImage: "bell")
-                        .font(.caption2)
-                        .foregroundStyle(palette.warning)
-                }
+                nextAction
             }
-            Spacer()
+            Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.caption.bold())
                 .foregroundStyle(palette.secondaryText)
         }
         .miraCard(palette, padding: MiraSpacing.sm)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var nextAction: some View {
+        switch session.status {
+        case .draft:
+            VStack(alignment: .leading, spacing: 4) {
+                Label("候補を送る", systemImage: "paperplane.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(palette.accentSoft, in: Capsule())
+                if let deadline = session.responseDeadline {
+                    Text("返事期限 \(deadline.japaneseShortDate)")
+                        .font(.caption2)
+                        .foregroundStyle(palette.warning)
+                }
+            }
+        case .waiting:
+            VStack(alignment: .leading, spacing: 4) {
+                Label("返事待ち", systemImage: "clock")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.warning)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(palette.warning.opacity(0.12), in: Capsule())
+                Text("返事が来たら日程を確定")
+                    .font(.caption2)
+                    .foregroundStyle(palette.secondaryText)
+                if let deadline = session.responseDeadline {
+                    Text("返事期限 \(deadline.japaneseShortDate)")
+                        .font(.caption2)
+                        .foregroundStyle(palette.warning)
+                }
+            }
+        case .confirmed:
+            Label("確定済み", systemImage: "checkmark.circle")
+                .font(.caption2)
+                .foregroundStyle(palette.success)
+        case .cancelled:
+            EmptyView()
+        }
+    }
+
+    private var detail: String? {
+        if session.status == .confirmed {
+            guard let name = session.contactName, !name.isEmpty else { return nil }
+            return name
+        }
+        return "候補 \(session.candidates.filter { $0.status == .held }.count)件" + contactSuffix
     }
 
     private var contactSuffix: String {

@@ -120,6 +120,51 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         XCTAssertEqual(rokuyo.value as? String, "0")
     }
 
+    func testAppearancePreviewReflectsSundayWorkOverride() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launch()
+        let recommended = app.buttons["おすすめを確認"]
+        if recommended.waitForExistence(timeout: 4) {
+            recommended.tap()
+            let start = app.buttons["余白を置いて始める"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            start.tap()
+        }
+
+        let tabs = app.tabBars.firstMatch
+        let general = app.navigationBars["一般設定"]
+        func openPreview() {
+            tabs.buttons["設定"].tap()
+            if !general.exists {
+                let link = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
+                reveal(link, in: app)
+                link.tap()
+            }
+            XCTAssertTrue(general.waitForExistence(timeout: 5))
+        }
+
+        XCTAssertTrue(tabs.waitForExistence(timeout: 10))
+        openPreview()
+        capture("calendar-preview-sunday-off")
+
+        tabs.buttons["ホーム"].tap()
+        let sunday = app.buttons["calendar-date-2026-09-06"]
+        XCTAssertTrue(sunday.waitForExistence(timeout: 5))
+        let offLabel = sunday.label
+        XCTAssertFalse(offLabel.contains("仕事の日"))
+        sunday.tap()
+        let toggle = app.buttons["workDayToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(sunday.wait(for: \.label, toEqual: offLabel + "、仕事の日", timeout: 5))
+
+        openPreview()
+        capture("calendar-preview-sunday-work")
+    }
+
     private func set(_ toggle: XCUIElement, on: Bool) {
         if (toggle.value as? String == "1") != on {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
