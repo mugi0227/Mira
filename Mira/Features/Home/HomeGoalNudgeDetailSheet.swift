@@ -26,16 +26,16 @@ struct HomeGoalMeterButton: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.accent)
                 }
-                .frame(width: 30, height: 30)
+                .frame(width: 32, height: 32)
                 .overlay(alignment: .topTrailing) {
                     if nudge != nil {
                         Image(systemName: "exclamationmark.circle.fill")
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, palette.warning)
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .padding(1)
                             .background(palette.background, in: Circle())
-                            .offset(x: 5, y: -4)
+                            .offset(x: 9, y: -8)
                     }
                 }
             }
