@@ -156,7 +156,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         let offLabel = sunday.label
         XCTAssertFalse(offLabel.contains("仕事の日"))
         sunday.tap()
-        let toggle = app.buttons["workDayToggle"]
+        let toggle = app.descendants(matching: .any)["workDayToggle"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         toggle.tap()
         XCTAssertTrue(sunday.wait(for: \.label, toEqual: offLabel + "、仕事の日", timeout: 5))

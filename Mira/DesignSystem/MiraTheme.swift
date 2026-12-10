@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct MiraThemePalette {
-    let isCatSkin: Bool
+    let kind: AppThemeKind
+    var isCatSkin: Bool { kind.isCat }
     let isDark: Bool
     let background: Color
     let surface: Color
@@ -23,7 +24,7 @@ struct MiraThemePalette {
     init(kind: AppThemeKind, colorScheme: ColorScheme, colorStyle: AppColorStyle = .blue) {
         let isDark = colorScheme == .dark
         self.isDark = isDark
-        isCatSkin = kind.isCat
+        self.kind = kind
         let colors: (background: UInt32, surface: UInt32, accent: UInt32, soft: UInt32)
         switch (colorStyle, isDark) {
         case (.blue, false):
@@ -61,7 +62,9 @@ struct MiraThemePalette {
         shadow = Color.black.opacity(isDark ? 0.28 : 0.08)
     }
 
-    var cardRadius: CGFloat { MiraRadius.large }
+    var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
+    var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
+    var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
     var cardBorder: Color {
         primaryText.opacity(isDark ? 0.12 : 0.08)
     }
@@ -150,22 +153,6 @@ extension Color {
     }
 }
 
-enum MiraSpacing {
-    static let xxs: CGFloat = 4
-    static let xs: CGFloat = 8
-    static let sm: CGFloat = 12
-    static let md: CGFloat = 16
-    static let lg: CGFloat = 24
-    static let xl: CGFloat = 32
-    static let xxl: CGFloat = 48
-}
-
-enum MiraRadius {
-    static let small: CGFloat = 16
-    static let medium: CGFloat = 24
-    static let large: CGFloat = 34
-}
-
 enum MiraMotion {
     // A quick compression followed by a slower, elastic return feels soft
     // without making the action itself wait for the animation to finish.
@@ -188,11 +175,11 @@ struct MiraCardModifier: ViewModifier {
         content
             .padding(max(padding, MiraSpacing.lg))
             .background {
-                RoundedRectangle(cornerRadius: palette.cardRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: MiraRadius.large, style: .continuous)
                     .fill(reduceTransparency ? palette.elevatedSurface : palette.surface)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: palette.cardRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: MiraRadius.large, style: .continuous)
                     .strokeBorder(palette.cardBorder, lineWidth: 2)
             }
             .shadow(color: palette.shadow, radius: 12, y: 4)

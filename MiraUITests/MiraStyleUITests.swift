@@ -196,44 +196,44 @@ final class MiraStyleUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["miraChatInput"].waitForExistence(timeout: 12))
         app.buttons["閉じる"].tap()
-        XCTAssertTrue(app.buttons["miraTab-home"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["ホーム"].isSelected)
     }
 
-    func testCalendarLeavesRoomAroundRoundedCorners() {
+    func testCalendarUsesFullWidthWithSmallEvenInsets() {
         launchHome()
         let calendar = app.descendants(matching: .any)["monthCalendar"].firstMatch
         XCTAssertTrue(calendar.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(calendar.frame.minX - app.frame.minX, 20)
-        XCTAssertGreaterThanOrEqual(app.frame.maxX - calendar.frame.maxX, 20)
+        XCTAssertEqual(calendar.frame.minX, app.frame.minX, accuracy: 1)
+        XCTAssertEqual(calendar.frame.maxX, app.frame.maxX, accuracy: 1)
 
-        // Both edge columns must remain inside the card, not under its curve.
+        // Edge columns keep the same inset as the calendar fills the screen.
         let monday = app.descendants(matching: .any)["calendar-day-2026-08-31"].firstMatch
         let sunday = app.descendants(matching: .any)["calendar-day-2026-09-06"].firstMatch
         XCTAssertTrue(monday.exists)
         XCTAssertTrue(sunday.exists)
-        XCTAssertGreaterThanOrEqual(monday.frame.minX - calendar.frame.minX, 24)
-        XCTAssertGreaterThanOrEqual(calendar.frame.maxX - sunday.frame.maxX, 24)
-        XCTAssertGreaterThanOrEqual(monday.frame.minY - calendar.frame.minY, 44)
+        XCTAssertEqual(monday.frame.minX - calendar.frame.minX, 6, accuracy: 1)
+        XCTAssertEqual(calendar.frame.maxX - sunday.frame.maxX, 6, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(monday.frame.minY - calendar.frame.minY, 30)
         let scroll = app.scrollViews["homeScroll"]
         XCTAssertTrue(scroll.exists)
         let companion = app.miraChatButton
         XCTAssertTrue(companion.isHittable)
-        XCTAssertGreaterThanOrEqual(companion.frame.minY, scroll.frame.maxY)
-        let bottomOverflow = calendar.frame.maxY - scroll.frame.maxY + 7
+        let tabTop = app.tabBars.firstMatch.frame.minY
+        let bottomOverflow = calendar.frame.maxY - tabTop + 7
         if bottomOverflow > 0 {
             let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
             let end = start.withOffset(CGVector(dx: 0, dy: -bottomOverflow - 16))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
-        XCTAssertLessThanOrEqual(calendar.frame.maxY, scroll.frame.maxY)
-        XCTAssertGreaterThanOrEqual(scroll.frame.maxY - calendar.frame.maxY, 7)
-        capture("roomier-calendar")
+        XCTAssertLessThanOrEqual(calendar.frame.maxY, tabTop)
+        XCTAssertGreaterThanOrEqual(tabTop - calendar.frame.maxY, 7)
+        capture("full-width-calendar")
     }
 
     func testNextStepCardKeepsTextAwayFromCornersAndOpensEvent() {
         launchHome()
         let card = app.descendants(matching: .any)["homeNextStepCard"].firstMatch
-        for _ in 0..<4 where !card.isHittable || card.frame.maxY > app.buttons["miraTab-home"].frame.minY {
+        for _ in 0..<4 where !card.isHittable || card.frame.maxY > app.tabBars.buttons["ホーム"].frame.minY {
             app.swipeUp()
         }
         XCTAssertTrue(card.exists)
@@ -274,17 +274,61 @@ final class MiraStyleUITests: XCTestCase {
         capture("roomier-goals")
     }
 
-    func testRoundedTabsKeepSelectionAndNavigation() {
+    func testNativeTabsKeepSelectionAndNavigationOnCatSkin() {
         launchHome()
-        for tab in ["adjustments", "margins", "settings", "home"] {
-            let button = app.buttons["miraTab-\(tab)"]
+        for tab in ["調整", "マイ余白", "設定", "ホーム"] {
+            let button = app.tabBars.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
             button.tap()
-            XCTAssertEqual(button.value as? String, "選択中")
+            XCTAssertTrue(button.isSelected)
         }
         XCTAssertTrue(app.miraChatButton.isHittable)
-        capture("rounded-home")
+        capture("native-tabs-cat-home")
+    }
+
+    func testSkinsShareCalendarAndTabGeometry() throws {
+        var baseline: [CGRect] = []
+        for theme in ["softMinimal", "pixelCat", "silhouetteCat", "onelineCat"] {
+            app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", theme,
+                                   "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+            launchHome()
+
+            let identifiers = ["homeMonthHeading", "monthCalendar", "calendar-day-2026-09-02"]
+            let elements = identifiers.map { app.descendants(matching: .any)[$0].firstMatch }
+                + [app.navigationBars.firstMatch, app.tabBars.firstMatch]
+            let frames = try elements.map { element in
+                XCTAssertTrue(element.waitForExistence(timeout: 5), "\(theme): \(element)")
+                return try XCTUnwrap(element.exists ? element.frame : nil)
+            }
+            if baseline.isEmpty {
+                baseline = frames
+            } else {
+                for (index, pair) in zip(baseline, frames).enumerated() {
+                    let (expected, actual) = pair
+                    let detail = "\(theme), element \(index): \(actual) ≠ \(expected)"
+                    XCTAssertEqual(actual.minX, expected.minX, accuracy: 1, detail)
+                    XCTAssertEqual(actual.minY, expected.minY, accuracy: 1, detail)
+                    XCTAssertEqual(actual.width, expected.width, accuracy: 1, detail)
+                    XCTAssertEqual(actual.height, expected.height, accuracy: 1, detail)
+                }
+            }
+            capture("\(theme)-home")
+
+            app.buttons["calendar-date-2026-09-02"].tap()
+            let timeline = app.buttons["inlineDayTimeBar"]
+            XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+            capture("\(theme)-month")
+            timeline.tap()
+            XCTAssertTrue(app.buttons["この日に予定を追加"].waitForExistence(timeout: 5))
+            capture("\(theme)-day")
+            app.navigationBars.buttons.firstMatch.tap()
+
+            app.tabBars.buttons["設定"].tap()
+            XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 5))
+            capture("\(theme)-settings")
+            app.terminate()
+        }
     }
 
     func testMonthControlsStillOpenADay() {
@@ -323,7 +367,7 @@ final class MiraStyleUITests: XCTestCase {
         // The calendar's event chips support dragging. Start in the screen
         // gutter so a busy Simulator cannot turn this into an event drag.
         let bottomGutter = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9))
-        let topGutter = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.1))
+        let topGutter = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.22))
         bottomGutter.press(forDuration: 0.01, thenDragTo: topGutter)
 
         XCTAssertEqual(scroll.frame.minY, viewport.minY, accuracy: 1)
@@ -335,7 +379,9 @@ final class MiraStyleUITests: XCTestCase {
         // UIKit includes the top content inset in the scroll's accessibility
         // frame. The screenshot verifies the rendered safe-area fade as well.
         capture("calendar-scrolled-safe-area")
-        topGutter.press(forDuration: 0.01, thenDragTo: bottomGutter)
+        for _ in 0..<4 where heading.frame.minY < initialHeadingY - 1 {
+            topGutter.press(forDuration: 0.01, thenDragTo: bottomGutter)
+        }
         XCTAssertEqual(heading.frame.minY, initialHeadingY, accuracy: 1)
         capture("calendar-returned-header")
     }
@@ -348,16 +394,18 @@ final class MiraStyleUITests: XCTestCase {
         app.buttons["inlineDayTimeBar"].tap()
         let add = app.buttons["この日に予定を追加"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        add.tap()
-        let title = app.textFields["例：友達とご飯"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap()
-        title.typeText("Dinner")
-        app.navigationBars["予定を追加"].buttons["追加"].tap()
-        let approve = app.buttons["このまま追加する"]
-        XCTAssertTrue(approve.waitForExistence(timeout: 5))
-        approve.tap()
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        for name in ["Dinner", "Coffee"] {
+            add.tap()
+            let title = app.textFields["例：友達とご飯"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            title.tap()
+            title.typeText(name)
+            app.navigationBars["予定を追加"].buttons["追加"].tap()
+            let approve = app.buttons["このまま追加する"]
+            XCTAssertTrue(approve.waitForExistence(timeout: 5))
+            approve.tap()
+            XCTAssertTrue(add.waitForExistence(timeout: 5))
+        }
         let dinner = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Dinner、")).firstMatch
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
@@ -373,6 +421,7 @@ final class MiraStyleUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "仕事、")).firstMatch.exists)
         XCTAssertTrue(dinner.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Coffee、")).firstMatch.exists)
         capture("compact-calendar-day-events")
 
         app.terminate()
@@ -439,7 +488,7 @@ final class MiraStyleUITests: XCTestCase {
         let toast = app.staticTexts["appToast"]
         XCTAssertTrue(toast.waitForExistence(timeout: 5))
         let lastRow = app.buttons["calendar-date-2026-09-30"]
-        let tabs = app.descendants(matching: .any)["miraTabBar"].firstMatch
+        let tabs = app.tabBars.firstMatch
         XCTAssertTrue(lastRow.waitForExistence(timeout: 5))
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         // Existence can precede the toast's bottom transition and safe-area
@@ -452,11 +501,8 @@ final class MiraStyleUITests: XCTestCase {
                        "Toast \(toast.frame) must settle clear of the last row \(lastRow.frame) and tabs \(tabs.frame)")
         XCTAssertTrue(lastRow.isHittable)
         let toastFrame = toast.frame
-        let calendar = app.descendants(matching: .any)["monthCalendar"].firstMatch
-        XCTAssertEqual(toastFrame.minX, calendar.frame.minX, accuracy: 1)
-        let month = theme == "rounded"
-            ? app.staticTexts["2026年9月"]
-            : app.descendants(matching: .any)["homeMonthHeading"].firstMatch
+        XCTAssertEqual(toastFrame.midX, app.frame.midX, accuracy: 1)
+        let month = app.descendants(matching: .any)["homeMonthHeading"].firstMatch
         XCTAssertFalse(month.frame.intersects(toastFrame))
         for label in ["前の月", "次の月", "追加メニュー"] {
             let button = app.buttons[label]
@@ -560,12 +606,12 @@ final class MiraStyleUITests: XCTestCase {
     }
 
     private func openColorStyles() {
-        app.buttons["miraTab-settings"].tap()
+        app.tabBars.buttons["設定"].tap()
         let colors = app.buttons["appColorSettings"].firstMatch
         let list = app.collectionViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         let navigationBar = app.navigationBars.firstMatch
-        let settingsTab = app.buttons["miraTab-settings"]
+        let settingsTab = app.tabBars.buttons["設定"]
         for _ in 0..<6 {
             if colors.exists {
                 if colors.frame.minY >= navigationBar.frame.maxY + 8,
