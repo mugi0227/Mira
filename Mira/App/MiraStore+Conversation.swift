@@ -688,11 +688,13 @@ extension MiraStore {
         originalText: String,
         caseEntity: ConversationCaseEntity
     ) {
-        let candidates = invitationCandidates(from: interpretation)
+        let deadlines = invitationDeadlineDays(in: originalText)
+        let candidates = invitationCandidates(from: interpretation, excludingDays: deadlines)
         let invitation = PendingInvitationEntity(
             title: invitationTitle(from: interpretation, originalText: originalText),
             contactName: interpretation.person,
             memo: originalText,
+            replyDeadline: deadlines.min()?.setting(hour: 23, minute: 59),
             status: .considering,
             candidates: candidates,
             conversationCaseID: caseEntity.id
@@ -718,12 +720,36 @@ extension MiraStore {
         Task { await refreshInvitationReminder(invitation) }
     }
 
-    private func invitationCandidates(from interpretation: ConversationInterpretation) -> [CandidateSlotSnapshot] {
+    /// Dates written as a reply deadline ("12/15までに返事") are not event candidates.
+    private func invitationDeadlineDays(in text: String) -> Set<Date> {
+        let pattern = "(?<!\\d)(\\d{1,2})(?:[/／]|月)(\\d{1,2})日?(?:\\([^)]*\\)|（[^）]*）)?(?:中|の)?まで"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let nsText = text as NSString
+        let calendar = Calendar.mira
+        let today = calendar.startOfDay(for: now)
+        let year = calendar.component(.year, from: now)
+        let days = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length)).compactMap { match -> Date? in
+            guard let month = Int(nsText.substring(with: match.range(at: 1))),
+                  let day = Int(nsText.substring(with: match.range(at: 2))),
+                  let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
+            return date < today
+                ? calendar.date(from: DateComponents(year: year + 1, month: month, day: day))
+                : date
+        }
+        return Set(days.map { calendar.startOfDay(for: $0) })
+    }
+
+    private func invitationCandidates(
+        from interpretation: ConversationInterpretation,
+        excludingDays deadlines: Set<Date>
+    ) -> [CandidateSlotSnapshot] {
         let duration = interpretation.durationBucket ?? .short
-        let days = interpretation.candidateDates.isEmpty
-            ? interpretation.exactStartDate.map { [$0] } ?? []
-            : interpretation.candidateDates
-        let uniqueDays = Array(Set(days.map { Calendar.mira.startOfDay(for: $0) })).sorted().prefix(5)
+        // An exact clock time without any date falls back to today in the
+        // interpreter; an invitation without a date stays undated instead.
+        let uniqueDays = Array(Set(interpretation.candidateDates.map { Calendar.mira.startOfDay(for: $0) }))
+            .filter { !deadlines.contains($0) }
+            .sorted()
+            .prefix(5)
 
         if let exactStart = interpretation.exactStartDate {
             let time = Calendar.mira.dateComponents([.hour, .minute], from: exactStart)

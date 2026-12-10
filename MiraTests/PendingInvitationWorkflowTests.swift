@@ -69,6 +69,28 @@ final class PendingInvitationWorkflowTests: XCTestCase {
         XCTAssertNil(store.activeSchedulingDraft)
     }
 
+    func testPastedInvitationKeepsTimeOnlyTextUndatedAndDeadlineOutOfCandidates() async throws {
+        let store = try makeStore(interpreter: ProductionConversationInterpreter())
+        let timeOnly = "19時から焼肉行かない？"
+        store.quickInputText = timeOnly
+        _ = await store.handleConversationInput(timeOnly, forcing: .checkInvitation)
+        let undated = try XCTUnwrap(store.pendingInvitations.first { $0.memo == timeOnly })
+        XCTAssertTrue(undated.candidates.isEmpty)
+
+        let withDeadline = "9/20(日) 19時から忘年会やるよ。9/10までに返事ちょうだい！来れる？"
+        store.quickInputText = withDeadline
+        _ = await store.handleConversationInput(withDeadline, forcing: .checkInvitation)
+        let dated = try XCTUnwrap(store.pendingInvitations.first { $0.memo == withDeadline })
+        XCTAssertEqual(dated.candidates.count, 1)
+        let day = Calendar.mira.dateComponents([.month, .day, .hour], from: try XCTUnwrap(dated.candidates.first).startDate)
+        XCTAssertEqual(day.month, 9)
+        XCTAssertEqual(day.day, 20)
+        XCTAssertEqual(day.hour, 19)
+        let deadline = Calendar.mira.dateComponents([.month, .day], from: try XCTUnwrap(dated.replyDeadline))
+        XCTAssertEqual(deadline.month, 9)
+        XCTAssertEqual(deadline.day, 10)
+    }
+
     private func makeStore(
         interpreter: any ConversationInterpreting = HybridConversationInterpreter()
     ) throws -> MiraStore {
