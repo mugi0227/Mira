@@ -254,6 +254,13 @@ final class HomeWhitespaceUITests: XCTestCase {
         capture("panel-landscape-event")
         event.tap()
         XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+        XCTAssertFalse(app.buttons["inlineDayAdd"].isHittable)
+
+        app.buttons["calendar-date-2026-09-01"].tap()
+        let add = app.buttons["inlineDayAdd"]
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(panelScroll.staticTexts["2026年9月1日(火)"].isHittable)
     }
 
     func testInlinePanelLastWeekScreenshot() {

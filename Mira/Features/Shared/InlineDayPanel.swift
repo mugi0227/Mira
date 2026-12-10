@@ -38,6 +38,7 @@ struct SelectedDayPanel: View {
                 ScrollView {
                     panelContent(scrollsAsOne: true)
                 }
+                .id(Calendar.mira.startOfDay(for: date))
             } else {
                 panelContent(scrollsAsOne: false)
             }
