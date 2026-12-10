@@ -46,30 +46,12 @@ struct SelectedDayPanel: View {
                 .accessibilityIdentifier("inlineDayAdd")
             }
 
-            ForEach(Array(workIntervals.enumerated()), id: \.offset) { index, interval in
-                Text("仕事  \(workTime(interval))")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.secondaryText)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(palette.secondaryText.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityIdentifier("inlineDayWork-\(index)")
-            }
+            InlineWorkDayRow(date: date, hours: workIntervals.map(workTime).joined(separator: "、"), palette: palette)
 
             agenda
                 .frame(maxHeight: .infinity, alignment: .topLeading)
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: MiraSpacing.sm) {
-                    WorkDayToggle(date: date, palette: palette)
-                        .fixedSize(horizontal: true, vertical: false)
-                    timeBar.frame(minWidth: 100)
-                }
-                VStack(alignment: .leading, spacing: MiraSpacing.xs) {
-                    WorkDayToggle(date: date, palette: palette)
-                    timeBar
-                }
-            }
+            timeBar
         }
         .foregroundStyle(palette.primaryText)
         .padding(.horizontal, 20)
