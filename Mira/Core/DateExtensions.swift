@@ -2,9 +2,13 @@ import Foundation
 
 extension Calendar {
     static var mira: Calendar {
+        mira(timeZone: .autoupdatingCurrent)
+    }
+
+    static func mira(timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "ja_JP")
-        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
+        calendar.timeZone = timeZone
         calendar.firstWeekday = 2
         return calendar
     }
@@ -41,18 +45,18 @@ extension Date {
 }
 
 extension Date.FormatStyle {
-    /// All scheduling math runs on `Calendar.mira`, so display must use the
-    /// same time zone; otherwise a 9:00 plan reads 0:00 on a UTC device.
+    /// Use the same calendar and device time zone for scheduling and display.
     static var mira: Date.FormatStyle {
-        Date.FormatStyle(locale: Locale(identifier: "ja_JP"), calendar: .mira, timeZone: Calendar.mira.timeZone)
+        let calendar = Calendar.mira
+        return Date.FormatStyle(locale: Locale(identifier: "ja_JP"), calendar: calendar, timeZone: calendar.timeZone)
     }
 }
 
 extension DateFormatter {
-    static func mira(_ format: String, locale: Locale = Locale(identifier: "ja_JP")) -> DateFormatter {
+    static func mira(_ format: String, locale: Locale = Locale(identifier: "ja_JP"), calendar: Calendar = .mira) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.calendar = .mira
-        formatter.timeZone = Calendar.mira.timeZone
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
         formatter.locale = locale
         formatter.dateFormat = format
         return formatter

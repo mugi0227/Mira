@@ -22,7 +22,7 @@ final class CalendarEventEditingUITests: XCTestCase {
         enable(calendar)
 
         app.tabBars.firstMatch.buttons["ホーム"].tap()
-        openEvent(title, on: tokyoDate(), in: app)
+        openEvent(title, on: localDate(), in: app)
         let edit = app.navigationBars["詳細"].buttons["eventDetailEdit"]
         XCTAssertTrue(edit.isHittable)
         edit.tap()
@@ -141,10 +141,10 @@ final class CalendarEventEditingUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1")
     }
 
-    private func tokyoDate() -> String {
+    private func localDate() -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
+        formatter.timeZone = .current
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: .now)
     }
