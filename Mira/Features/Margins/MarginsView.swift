@@ -37,7 +37,7 @@ struct MarginsView: View {
                     store.presentedEventForm = ManualEventDraft(date: store.selectedDate, isMargin: true)
                 } label: {
                     Image(systemName: "plus")
-                        .font(palette.isCatSkin ? .body.weight(.semibold) : .body)
+                        .font(.body)
                         .foregroundStyle(palette.isCatSkin ? palette.onAccent : palette.accent)
                         .frame(width: 44, height: 44)
                         .background {
@@ -130,14 +130,11 @@ struct MarginsView: View {
 
     private var overviewCard: some View {
         HStack(spacing: MiraSpacing.md) {
-            if store.theme.isCat {
-                MiraCatView(mood: overallMood, size: 72)
-            } else {
-                Image(systemName: "leaf.circle.fill")
-                    .font(.system(size: 50))
-                    .foregroundStyle(palette.accent)
-                    .frame(width: 72)
-            }
+            Image(systemName: "leaf.circle.fill")
+                .font(.system(size: 50))
+                .foregroundStyle(palette.accent)
+                .frame(width: 72)
+                .miraCompanion(palette, mood: overallMood)
 
             VStack(alignment: .leading, spacing: MiraSpacing.xs) {
                 Text(overallTitle)

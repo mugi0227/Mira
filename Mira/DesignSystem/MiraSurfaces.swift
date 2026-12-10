@@ -14,22 +14,12 @@ struct MiraScreenBackground: View {
 private struct MiraScreenModifier: ViewModifier {
     let palette: MiraThemePalette
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if palette.isCatSkin {
-            content
-                .scrollContentBackground(.hidden)
-                .background { MiraScreenBackground(palette: palette) }
-                .toolbarBackground(.hidden, for: .navigationBar)
-                .tint(palette.accent)
-                .foregroundStyle(palette.primaryText)
-        } else {
-            content
-                .scrollContentBackground(.hidden)
-                .background { MiraScreenBackground(palette: palette) }
-                .tint(palette.accent)
-                .foregroundStyle(palette.primaryText)
-        }
+        content
+            .scrollContentBackground(.hidden)
+            .background { MiraScreenBackground(palette: palette) }
+            .tint(palette.accent)
+            .foregroundStyle(palette.primaryText)
     }
 }
 

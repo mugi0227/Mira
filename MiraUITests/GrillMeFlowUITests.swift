@@ -51,7 +51,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testCatSkinKeepsNavigationAndSheetsUsable() throws {
-        let home = app.buttons["miraTab-home"]
+        let home = app.tabBars.buttons["ホーム"]
         XCTAssertTrue(home.waitForExistence(timeout: 10))
         XCTAssertTrue(home.isHittable)
         XCTAssertTrue(app.miraChatButton.exists)
@@ -63,7 +63,7 @@ final class GrillMeFlowUITests: XCTestCase {
             ("settings", "設定")
         ]
         for (identifier, title) in destinations {
-            let tab = app.buttons["miraTab-\(identifier)"]
+            let tab = app.tabBars.buttons[title]
             XCTAssertTrue(tab.exists)
             XCTAssertTrue(tab.isHittable)
             tab.tap()
@@ -190,7 +190,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testKeyboardTimeRejectsInvalidInputAndSavesCompactTimeWithoutLosingFocus() {
-        app.buttons["miraTab-settings"].tap()
+        app.tabBars.buttons["設定"].tap()
         let general = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
         scrollUntilHittable(general)
         general.tap()
@@ -201,7 +201,7 @@ final class GrillMeFlowUITests: XCTestCase {
         }
         XCTAssertEqual(keyboard.value as? String, "1")
 
-        app.buttons["miraTab-home"].tap()
+        app.tabBars.buttons["ホーム"].tap()
         app.buttons["追加メニュー"].tap()
         app.buttons["予定・余白を追加"].tap()
         let saveDraft = app.navigationBars["予定を追加"].buttons["保存して閉じる"]
@@ -252,14 +252,14 @@ final class GrillMeFlowUITests: XCTestCase {
 
         saveDraft.tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        app.buttons["miraTab-settings"].tap()
+        app.tabBars.buttons["設定"].tap()
         scrollUntilHittable(keyboard)
         keyboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(keyboard.value as? String, "0")
     }
 
-    func testCatSkinCanStillSwipeHorizontallyWithVerticalPagingSelected() {
-        app.buttons["miraTab-settings"].tap()
+    func testCatSkinUsesVerticalMonthPagingWhenSelected() {
+        app.tabBars.buttons["設定"].tap()
         let general = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
         scrollUntilHittable(general)
         general.tap()
@@ -268,14 +268,13 @@ final class GrillMeFlowUITests: XCTestCase {
         vertical.tap()
         XCTAssertTrue(vertical.isSelected)
 
-        app.buttons["miraTab-home"].tap()
+        app.tabBars.buttons["ホーム"].tap()
         let heading = app.descendants(matching: .any)["homeMonthHeading"].firstMatch
-        let grid = app.descendants(matching: .any)["monthCalendar"].firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout: 4))
+        XCTAssertTrue(heading.waitForExistence(timeout: 4))
         let month = heading.label
-        let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.35))
-        let end = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.35))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        let start = heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let end = start.withOffset(CGVector(dx: 0, dy: -95))
+        start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         let changedMonth = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", month), object: heading)
         XCTAssertEqual(XCTWaiter.wait(for: [changedMonth], timeout: 4), .completed)
     }

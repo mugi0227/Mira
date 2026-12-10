@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// An opt-in detail, not a decoration on every card. The reserved space belongs
-/// to the card so the ears never cover the preceding content while scrolling.
+/// The ears peek into the shared space above the card without changing its frame.
 struct MiraPeekingCatCardModifier: ViewModifier {
     let palette: MiraThemePalette
     let theme: AppThemeKind
-    var padding: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hasAppeared = false
@@ -13,18 +11,19 @@ struct MiraPeekingCatCardModifier: ViewModifier {
     private var showsCat: Bool { theme == .silhouetteCat || theme == .onelineCat }
 
     func body(content: Content) -> some View {
-        if showsCat {
-            content
-                .miraCard(palette, padding: padding)
-                .background(alignment: .topTrailing) {
+        content
+            .background(alignment: .topTrailing) {
+                if showsCat {
                     head
                         .frame(width: 56, height: 32, alignment: .bottom)
-                        .offset(y: hasAppeared || reduceMotion ? -24 : -18)
+                        .offset(y: hasAppeared || reduceMotion ? -18 : -12)
                         .padding(.trailing, 32)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                 }
-                .overlay(alignment: .topTrailing) {
+            }
+            .overlay(alignment: .topTrailing) {
+                if showsCat {
                     HStack(spacing: 24) {
                         paw
                         paw
@@ -35,16 +34,12 @@ struct MiraPeekingCatCardModifier: ViewModifier {
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
                 }
-                .padding(.top, 28)
-                .onAppear {
-                    // One small arrival, never a repeating attention animation.
-                    withAnimation(reduceMotion ? nil : MiraMotion.gentle) {
-                        hasAppeared = true
-                    }
+            }
+            .onAppear {
+                withAnimation(reduceMotion ? nil : MiraMotion.gentle) {
+                    hasAppeared = true
                 }
-        } else {
-            content.miraCard(palette, padding: padding)
-        }
+            }
     }
 
     @ViewBuilder
@@ -104,7 +99,7 @@ private struct PeekingCatHead: Shape {
 }
 
 extension View {
-    func miraPeekingCatCard(_ palette: MiraThemePalette, theme: AppThemeKind, padding: CGFloat = MiraSpacing.md) -> some View {
-        modifier(MiraPeekingCatCardModifier(palette: palette, theme: theme, padding: padding))
+    func miraPeekingCatDecoration(_ palette: MiraThemePalette, theme: AppThemeKind) -> some View {
+        modifier(MiraPeekingCatCardModifier(palette: palette, theme: theme))
     }
 }

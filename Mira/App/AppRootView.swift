@@ -5,18 +5,11 @@ extension Notification.Name {
     static let miraRetryStorage = Notification.Name("mira.retryStorage")
 }
 
-struct MiraOverlayLayout {
-    var tabBarHeight: CGFloat = 0
-    var nativeTabBarTop: Anchor<CGPoint>?
-}
-
 struct MiraOverlayLayoutKey: PreferenceKey {
-    static var defaultValue = MiraOverlayLayout()
+    static let defaultValue: Anchor<CGPoint>? = nil
 
-    static func reduce(value: inout MiraOverlayLayout, nextValue: () -> MiraOverlayLayout) {
-        let next = nextValue()
-        value.tabBarHeight = max(value.tabBarHeight, next.tabBarHeight)
-        value.nativeTabBarTop = next.nativeTabBarTop ?? value.nativeTabBarTop
+    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -70,37 +63,21 @@ struct AppRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             if store.isReady { Task { await store.refreshDeviceCalendar() } }
         }
-        .safeAreaInset(edge: .bottom) {
-            if palette.isCatSkin && (store.persistenceIssue != nil || store.draftPersistenceIssue != nil || store.undoEntry != nil) {
-                mutationBanner(palette: palette)
-                    .padding(.bottom, store.persistenceIssue == nil && store.draftPersistenceIssue == nil ? MiraSpacing.xs : 0)
-            }
-        }
-        .overlayPreferenceValue(MiraOverlayLayoutKey.self) { layout in
+        .overlayPreferenceValue(MiraOverlayLayoutKey.self) { tabBarTop in
             GeometryReader { geometry in
-                if palette.isCatSkin {
-                    let bottomClearance = max(layout.tabBarHeight, geometry.safeAreaInsets.bottom + 64)
-                    VStack {
-                        Spacer(minLength: 0)
+                let bottomClearance = tabBarTop.map {
+                    max(0, geometry.size.height - geometry[$0].y)
+                } ?? 0
+                VStack {
+                    Spacer(minLength: 0)
+                    VStack(spacing: MiraSpacing.xs) {
                         toastBanner(palette: palette)
-                            .padding(.bottom, bottomClearance + MiraSpacing.xs)
+                            .allowsHitTesting(false)
+                        mutationBanner(palette: palette)
                     }
-                    .allowsHitTesting(false)
-                } else {
-                    let bottomClearance = layout.nativeTabBarTop.map {
-                        max(0, geometry.size.height - geometry[$0].y)
-                    } ?? 0
-                    VStack {
-                        Spacer(minLength: 0)
-                        VStack(spacing: MiraSpacing.xs) {
-                            toastBanner(palette: palette)
-                                .allowsHitTesting(false)
-                            mutationBanner(palette: palette)
-                        }
-                        .padding(.bottom, bottomClearance + MiraSpacing.md)
-                    }
-                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, bottomClearance + MiraSpacing.md)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
         .animation(reduceMotion ? nil : MiraMotion.standard, value: store.onboardingCompleted)
