@@ -11,6 +11,26 @@ final class MiraStyleTests: XCTestCase {
         XCTAssertNotNil(MiraMotion.selection(reduceMotion: false))
     }
 
+    func testMonthDateColorDistinguishesOffDaysFromWorkDaysRegardlessOfWeekday() throws {
+        let wednesday = try XCTUnwrap(Calendar.mira.date(from: DateComponents(year: 2026, month: 9, day: 2)))
+        let saturday = wednesday.addingDays(3)
+        let sunday = wednesday.addingDays(4)
+        let neighbor = wednesday.addingDays(-2)
+        let palette = MiraThemePalette(kind: .softMinimal, colorScheme: .light)
+        let grid = MonthCalendarGrid(month: wednesday, selectedDate: .constant(wednesday), items: [], palette: palette,
+                                     displayOptions: CalendarDisplayOptions(), referenceDate: wednesday)
+        let holidayRed = palette.critical.opacity(0.88)
+
+        for date in [wednesday, saturday, sunday] {
+            XCTAssertEqual(grid.dateForeground(for: date, workDay: true, isHoliday: false), palette.primaryText)
+            XCTAssertEqual(grid.dateForeground(for: date, workDay: false, isHoliday: false), holidayRed)
+            XCTAssertEqual(grid.dateForeground(for: date, workDay: true, isHoliday: true), holidayRed)
+        }
+        XCTAssertEqual(grid.dateForeground(for: neighbor, workDay: false, isHoliday: false), palette.secondaryText.opacity(0.48))
+        XCTAssertEqual(grid.dateForeground(for: saturday, workDay: nil, isHoliday: false), palette.accent)
+        XCTAssertEqual(grid.dateForeground(for: wednesday, workDay: nil, isHoliday: false), palette.primaryText)
+    }
+
     func testOneLineCatIsASelectableCatSkin() {
         XCTAssertTrue(AppThemeKind.allCases.contains(.onelineCat))
         XCTAssertEqual(AppThemeKind(rawValue: AppThemeKind.onelineCat.rawValue), .onelineCat)

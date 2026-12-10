@@ -205,7 +205,7 @@ struct MonthCalendarGrid: View {
         let weekday = (calendar.firstWeekday - 1 + index) % 7 + 1
         if let displayOptions, displayOptions.daysOff.contains(weekday) { return palette.critical.opacity(0.86) }
         switch weekday {
-        case 7: return palette.accent
+        case 7: return privacyMode ? palette.accent : palette.critical.opacity(0.86)
         case 1 where displayOptions == nil: return palette.critical.opacity(0.86)
         default: return palette.secondaryText
         }
@@ -232,7 +232,8 @@ struct MonthCalendarGrid: View {
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
-        let isWorkDay = !privacyMode && workDays.isWorkDay(date, rules: baseRules, calendar: calendar)
+        let workDay: Bool? = privacyMode ? nil : workDays.isWorkDay(date, rules: baseRules, calendar: calendar)
+        let isWorkDay = workDay == true
         let column = index % 7
         let holiday = showsPublicHolidays ? JapanesePublicHolidays.title(on: date, calendar: calendar) : nil
         let dayInset: CGFloat = privacyMode && friendLevel == .titles ? 0 : 4.5
@@ -266,9 +267,8 @@ struct MonthCalendarGrid: View {
                             design: palette.isCatSkin ? .serif : .rounded
                         ).monospacedDigit())
                         .foregroundStyle(dateForeground(
-                            isToday: isToday,
-                            isInDisplayedMonth: isInDisplayedMonth,
-                            date: date,
+                            for: date,
+                            workDay: workDay,
                             isHoliday: holiday != nil
                         ))
                         .frame(height: 26)
@@ -396,10 +396,9 @@ struct MonthCalendarGrid: View {
         .padding(.bottom, 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
         .background {
-            if isToday || isSelected || isWorkDay {
+            if isToday || isSelected {
                 let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-                let workDayTint = palette.primaryText.opacity(isInDisplayedMonth ? 0.05 : 0.025)
-                shape.fill(isToday ? palette.accentSoft : (isWorkDay ? workDayTint : .clear))
+                shape.fill(isToday ? palette.accentSoft : .clear)
                     .overlay {
                         if isSelected {
                             shape.strokeBorder(palette.accent, lineWidth: 1.5)
@@ -443,18 +442,21 @@ struct MonthCalendarGrid: View {
         onSelectDate?(date)
     }
 
-    private func dateForeground(
-        isToday: Bool,
-        isInDisplayedMonth: Bool,
-        date: Date,
-        isHoliday: Bool
-    ) -> Color {
+    static func personalDateForeground(workDay: Bool, isHoliday: Bool, palette: MiraThemePalette) -> Color {
+        isHoliday || !workDay ? palette.critical.opacity(0.88) : palette.primaryText
+    }
+
+    func dateForeground(for date: Date, workDay: Bool?, isHoliday: Bool) -> Color {
+        let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
+        let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         if !isInDisplayedMonth && !isToday { return palette.secondaryText.opacity(0.48) }
-        if isHoliday { return palette.critical.opacity(0.88) }
+        if let workDay { return Self.personalDateForeground(workDay: workDay, isHoliday: isHoliday, palette: palette) }
+        let holidayRed = palette.critical.opacity(0.88)
+        if isHoliday { return holidayRed }
         let weekday = calendar.component(.weekday, from: date)
-        if let displayOptions, displayOptions.daysOff.contains(weekday) { return palette.critical.opacity(0.88) }
+        if let displayOptions, displayOptions.daysOff.contains(weekday) { return holidayRed }
         if weekday == 7 { return palette.accent }
-        if weekday == 1 && displayOptions == nil { return palette.critical.opacity(0.88) }
+        if weekday == 1 && displayOptions == nil { return holidayRed }
         return palette.primaryText
     }
 
