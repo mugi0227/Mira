@@ -23,9 +23,7 @@ final class CalendarEventEditingUITests: XCTestCase {
 
         app.tabBars.firstMatch.buttons["ホーム"].tap()
         openEvent(title, on: tokyoDate(), in: app)
-        let edit = app.buttons["カレンダーで編集"]
-        let detail = app.scrollViews.firstMatch
-        for _ in 0..<4 where !edit.isHittable { detail.swipeUp() }
+        let edit = app.navigationBars["詳細"].buttons["eventDetailEdit"]
         XCTAssertTrue(edit.isHittable)
         edit.tap()
 
@@ -53,6 +51,53 @@ final class CalendarEventEditingUITests: XCTestCase {
         for _ in 0..<4 where !move.isHittable { detail.swipeUp() }
         XCTAssertTrue(move.isHittable)
         XCTAssertFalse(app.buttons["カレンダーで編集"].exists)
+    }
+
+    func testLocalEventEditsTitleAndTimeFromDetailToolbar() {
+        let app = launchHome()
+        let title = "みんなでご飯"
+        let day = "2026-09-05"
+        openEvent(title, on: day, in: app)
+        let edit = app.navigationBars["詳細"].buttons["eventDetailEdit"]
+        XCTAssertTrue(edit.isHittable)
+        attachScreenshot("local-event-detail", in: app)
+        edit.tap()
+
+        let editor = app.navigationBars["予定を編集"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        attachScreenshot("local-event-editor", in: app)
+
+        let start = app.descendants(matching: .any)["localEventStartTime"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), app.debugDescription)
+        start.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let hour = app.pickerWheels.element(boundBy: 0)
+        XCTAssertTrue(hour.waitForExistence(timeout: 5))
+        hour.adjust(toPickerWheelValue: "19")
+        editor.tap()
+
+        let titleField = app.textFields["localEventTitle"]
+        XCTAssertEqual(titleField.value as? String, title)
+        titleField.tap()
+        titleField.typeText(" Mira\n")
+
+        editor.buttons["localEventSave"].tap()
+        let review = app.alerts["予定の変更による影響を確認"]
+        if review.exists { review.buttons["影響を承認して保存"].tap() }
+        XCTAssertTrue(app.staticTexts[title + " Mira"].waitForExistence(timeout: 5))
+        let updatedTime = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "19:00–22:00")).firstMatch
+        XCTAssertTrue(updatedTime.exists)
+        attachScreenshot("local-event-saved", in: app)
+
+        app.navigationBars["詳細"].buttons["閉じる"].tap()
+        openEvent(title + " Mira", on: day, in: app)
+        XCTAssertTrue(updatedTime.exists)
+    }
+
+    private func attachScreenshot(_ name: String, in app: XCUIApplication) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     private func launchHome() -> XCUIApplication {
@@ -107,10 +152,10 @@ final class CalendarEventEditingUITests: XCTestCase {
     private func openEvent(_ title: String, on day: String, in app: XCUIApplication) {
         let date = app.buttons["calendar-date-\(day)"]
         XCTAssertTrue(date.waitForExistence(timeout: 5))
-        date.tap()
         let event = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "inlineDayEvent-", title
         )).firstMatch
+        if !event.exists { date.tap() }
         XCTAssertTrue(event.waitForExistence(timeout: 5))
         let home = app.scrollViews["homeScroll"]
         for _ in 0..<4 where !event.isHittable { home.swipeUp() }

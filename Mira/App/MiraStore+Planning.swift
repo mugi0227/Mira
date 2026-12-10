@@ -198,6 +198,54 @@ extension MiraStore {
         rescheduleItem(id: id, toStart: date.setting(hour: time.hour ?? 9, minute: time.minute ?? 0))
     }
 
+    func previewLocalEventEdit(id: UUID, title: String, start: Date, end: Date, isAllDay: Bool) -> ChangePreview? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, start.timeIntervalSinceReferenceDate.isFinite,
+              end.timeIntervalSinceReferenceDate.isFinite,
+              let before = items.first(where: { $0.id == id }),
+              before.kind == .confirmed, before.deviceEvent == nil else { return nil }
+        let start = isAllDay && (!before.isAllDay || start != before.startDate) ? start.setting(hour: 9) : start
+        let end = isAllDay && (!before.isAllDay || end != before.endDate) ? end.setting(hour: 21) : end
+        guard end > start else { return nil }
+
+        var after = before
+        after.title = title
+        after.startDate = start
+        after.endDate = end
+        after.isAllDay = isAllDay
+        if isAllDay != before.isAllDay, before.occupiesTime == nil {
+            after.occupiesTime = before.countsAgainstWhitespace
+        }
+        let timingChanged = start != before.startDate || end != before.endDate || isAllDay != before.isAllDay
+        if timingChanged {
+            after.exactTimeKnown = true
+            after.schedulingTimeBand = nil
+            after.durationBucket = nil
+        }
+        return ChangePreview(caseID: before.conversationCaseID, itemID: id, title: title,
+            before: before, after: after,
+            conflicts: timingChanged ? eventEntryConflicts(for: after) : [],
+            impact: timingChanged ? previewImpact(for: after) : .none)
+    }
+
+    func saveLocalEventEdit(_ preview: ChangePreview) -> Bool {
+        do {
+            let after = preview.after
+            guard let entity = try entity(id: preview.itemID), entity.snapshot == preview.before,
+                  let current = previewLocalEventEdit(id: preview.itemID, title: after.title,
+                    start: after.startDate, end: after.endDate, isAllDay: after.isAllDay),
+                  current.after == after, current.conflicts == preview.conflicts,
+                  current.impact == preview.impact else { return false }
+            guard preview.before != after else { return true }
+            try commitChange(current, to: entity, undoTitle: "予定の変更")
+            toast = "変更を保存しました"
+            return true
+        } catch {
+            context.rollback()
+            return false
+        }
+    }
+
     /// Moves a plan to a new start, keeping its length. A move the person made
     /// themselves is already an explicit choice, so it saves at once with undo
     /// and only stops to ask when it would cost a margin or collide.
@@ -205,7 +253,7 @@ extension MiraStore {
         do {
             guard let entity = try entity(id: id) else { return }
             guard entity.snapshot.deviceEvent == nil else {
-                toast = "この予定の詳細から「カレンダーで編集」を選んでください"
+                toast = "この予定の詳細から「編集」を選んでください"
                 return
             }
             let duration = durationSeconds ?? entity.endDate.timeIntervalSince(entity.startDate)
@@ -241,7 +289,7 @@ extension MiraStore {
         do {
             if let entity = try entity(id: id) {
                 guard entity.snapshot.deviceEvent == nil else {
-                    toast = "iPhoneの予定は、詳細の「カレンダーで編集」から削除できます"
+                    toast = "iPhoneの予定は、詳細の「編集」から削除できます"
                     return
                 }
                 let undo = captureCalendarUndo(title: "予定の削除")
