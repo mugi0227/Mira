@@ -131,7 +131,7 @@ final class HomeWhitespaceUITests: XCTestCase {
     func testAllDayEventStaysAboveTheScrollingTimeline() {
         launchHome(theme: "softMinimal")
         app.buttons["calendar-date-2026-09-07"].tap()
-        let work = element("inlineDayWork-0")
+        let work = element("workDayToggle")
         XCTAssertTrue(work.waitForExistence(timeout: 5))
         let inlineEvent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(inlineEvent.exists)
@@ -218,9 +218,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         day.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
         app.buttons["calendar-date-2026-09-03"].tap()
-        app.buttons["workDayToggle"].tap()
+        element("workDayToggle").tap()
         XCTAssertTrue(element("inlineDayEmpty").waitForExistence(timeout: 5))
-        XCTAssertFalse(element("inlineDayWork-0").exists)
+        XCTAssertEqual(element("workDayToggle").value as? String, "オフ")
         capture("panel-empty")
         app.buttons["inlineDayTimeBar"].tap()
         XCTAssertTrue(app.buttons["この日に予定を追加"].waitForExistence(timeout: 5))
@@ -238,9 +238,9 @@ final class HomeWhitespaceUITests: XCTestCase {
                 .press(forDuration: 0.01, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
         }
         XCTAssertTrue(panel.exists)
-        let work = element("inlineDayWork-0")
+        let work = element("workDayToggle")
         XCTAssertTrue(work.exists)
-        XCTAssertEqual(work.label, "仕事  9:00–18:00")
+        XCTAssertEqual(work.label, "仕事 9:00–18:00")
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(event.exists)
         XCTAssertLessThan(work.frame.maxY, event.frame.minY)
@@ -284,13 +284,19 @@ final class HomeWhitespaceUITests: XCTestCase {
         launchHome(theme: "softMinimal")
         let workDate = app.buttons["calendar-date-2026-09-03"]
         workDate.tap()
-        let toggle = app.buttons["workDayToggle"]
+        let toggle = element("workDayToggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         let workLabel = workDate.label
         XCTAssertTrue(workLabel.hasSuffix("、仕事の日"))
         XCTAssertEqual(toggle.value as? String, "オン")
         XCTAssertEqual(app.buttons["inlineDayTimeBar"].value as? String, "仕事 9:00–18:00")
-        XCTAssertEqual(element("inlineDayWork-0").label, "仕事  9:00–18:00")
+        XCTAssertEqual(toggle.label, "仕事 9:00–18:00")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "workDayToggle").count, 1)
+        XCTAssertFalse(app.descendants(matching: .any)["inlineDayWork-0"].exists)
+        let panel = element("inlineDayPanel")
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+        XCTAssertGreaterThan(toggle.frame.width, panel.frame.width * 0.6)
+        XCTAssertGreaterThan(toggle.frame.minY, app.buttons["inlineDayTimeBar"].frame.maxY)
         XCTAssertFalse(element("inlineDayEmpty").exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 0)
         capture("panel-work-no-events")
@@ -298,7 +304,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(workDate.wait(for: \.label, toEqual: String(workLabel.dropLast("、仕事の日".count)), timeout: 5))
         XCTAssertEqual(toggle.value as? String, "オフ")
         XCTAssertFalse((app.buttons["inlineDayTimeBar"].value as? String ?? "").contains("仕事"))
-        XCTAssertFalse(element("inlineDayWork-0").exists)
+        XCTAssertEqual(toggle.label, "仕事 なし")
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
         XCTAssertTrue(element("inlineDayEmpty").exists)
         capture("panel-nonwork-no-events")
         toggle.tap()
@@ -308,6 +315,28 @@ final class HomeWhitespaceUITests: XCTestCase {
         app.buttons["workDayInfoButton"].tap()
         XCTAssertTrue(element("workDayExplanation").waitForExistence(timeout: 5))
         capture("panel-work-day-explanation")
+    }
+
+    func testSaturdayCanSwitchFromOffDayToWorkDay() {
+        launchHome(theme: "softMinimal")
+        let today = app.buttons["calendar-date-2026-09-01"]
+        let saturday = app.buttons["calendar-date-2026-09-05"]
+        let offLabel = saturday.label
+        XCTAssertFalse(offLabel.contains("仕事の日"))
+        saturday.tap()
+
+        let toggle = app.buttons["workDayToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オフ")
+        XCTAssertTrue(today.label.contains("今日"))
+        XCTAssertTrue(saturday.isSelected)
+        capture("soft-minimal-saturday-off")
+
+        toggle.tap()
+        XCTAssertTrue(saturday.wait(for: \.label, toEqual: offLabel + "、仕事の日", timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オン")
+        XCTAssertTrue(saturday.isSelected)
+        capture("soft-minimal-saturday-work")
     }
 
     func testInlinePanelSeveralEventsScreenshotAndAdd() {

@@ -8,7 +8,7 @@ struct InlineDayPanel: View {
     let onOpenTimeline: () -> Void
     let onSelectItem: (CalendarItemSnapshot) -> Void
     var workIntervals: [DateInterval] = []
-    var workDayAccessory: (() -> AnyView)? = nil
+    var workDayRow: ((String) -> AnyView)? = nil
     var displayOptions: CalendarDisplayOptions? = nil
 
     var body: some View {
@@ -24,8 +24,6 @@ struct InlineDayPanel: View {
                 .accessibilityLabel("\(date.japaneseShortDate)に予定を追加")
                 .accessibilityIdentifier("inlineDayAdd")
             }
-
-            if let workDayAccessory { workDayAccessory() }
 
             Button(action: onOpenTimeline) {
                 VStack(spacing: 8) {
@@ -77,14 +75,18 @@ struct InlineDayPanel: View {
             }.joined(separator: "、"))
             .accessibilityIdentifier("inlineDayTimeBar")
 
-            ForEach(Array(workIntervals.enumerated()), id: \.offset) { index, interval in
-                Text("仕事  \(workTime(interval))")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.secondaryText)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(palette.secondaryText.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityIdentifier("inlineDayWork-\(index)")
+            if let workDayRow {
+                workDayRow(workIntervals.map(workTime).joined(separator: "、"))
+            } else {
+                ForEach(Array(workIntervals.enumerated()), id: \.offset) { index, interval in
+                    Text("仕事  \(workTime(interval))")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(palette.secondaryText)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(palette.secondaryText.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityIdentifier("inlineDayWork-\(index)")
+                }
             }
 
             if items.isEmpty && workIntervals.isEmpty {
