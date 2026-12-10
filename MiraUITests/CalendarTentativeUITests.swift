@@ -63,9 +63,11 @@ final class CalendarTentativeUITests: XCTestCase {
         let panelInvitation = panel.buttons[overdueLabel]
         let agenda = panel.scrollViews["selectedDayEventScroll"]
         XCTAssertTrue(panelHold.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !panelHold.isHittable && agenda.isHittable { agenda.swipeUp() }
+        scrollAgenda(agenda, to: panelHold)
         XCTAssertTrue(panelHold.isHittable)
-        for _ in 0..<3 where !panelInvitation.isHittable && agenda.isHittable { agenda.swipeUp() }
+        XCTAssertTrue(agenda.frame.contains(panelHold.frame))
+        capture("tentative-panel-hold")
+        scrollAgenda(agenda, to: panelInvitation)
         XCTAssertTrue(panelInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertGreaterThan(panelInvitation.frame.height, panelHold.frame.height)
         XCTAssertGreaterThan(panelInvitation.frame.minY, panelHold.frame.maxY)
@@ -74,6 +76,12 @@ final class CalendarTentativeUITests: XCTestCase {
         XCTAssertTrue(timeBar.label.hasSuffix("予定\(eventRows.count)件"))
         capture("tentative-inline-panel")
 
+        scrollAgenda(agenda, to: panelHold)
+        panelHold.tap()
+        XCTAssertTrue(app.navigationBars["日程調整"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+
+        scrollAgenda(agenda, to: panelInvitation)
         panelInvitation.tap()
         XCTAssertTrue(app.navigationBars["検討中の誘い"].waitForExistence(timeout: 5))
         app.buttons["閉じる"].tap()
@@ -125,6 +133,20 @@ final class CalendarTentativeUITests: XCTestCase {
         XCTAssertFalse(firstDay.buttons.matching(eventLabel).firstMatch.exists)
         XCTAssertFalse(firstDay.buttons["夕ごはん、検討中の誘い"].exists)
         XCTAssertFalse(chip.exists)
+    }
+
+    private func scrollAgenda(_ agenda: XCUIElement, to row: XCUIElement) {
+        for _ in 0..<12 {
+            guard agenda.isHittable else { return }
+            let viewport = agenda.frame
+            let target = row.frame
+            if row.isHittable && (viewport.contains(target) || target.height > viewport.height) { return }
+            let forward = target.midY > viewport.midY
+            let start = agenda.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.8 : 0.2))
+            let distance = min(0.6, max(0.15, abs(target.midY - viewport.midY) / max(1, viewport.height)))
+            let end = agenda.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.8 - distance : 0.2 + distance))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
     }
 
     private func capture(_ name: String) {

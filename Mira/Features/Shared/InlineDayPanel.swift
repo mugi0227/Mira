@@ -4,12 +4,13 @@ private struct AgendaScrollViewport: Layout {
     let rowHeight: CGFloat
     let rowSpacing: CGFloat
     let rowLimit: Int
+    let alignsToWholeRows: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let idealHeight = CGFloat(rowLimit) * (rowHeight + rowSpacing) - rowSpacing
         let availableHeight = min(proposal.height ?? idealHeight, idealHeight)
         let rows = floor((availableHeight + rowSpacing) / (rowHeight + rowSpacing))
-        let height = rows < 1 ? availableHeight : rows * (rowHeight + rowSpacing) - rowSpacing
+        let height = !alignsToWholeRows || rows < 1 ? availableHeight : rows * (rowHeight + rowSpacing) - rowSpacing
         return CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: height)
     }
 
@@ -106,7 +107,12 @@ struct SelectedDayPanel: View {
             ViewThatFits(in: .vertical) {
                 agendaRows
                     .fixedSize(horizontal: false, vertical: true)
-                AgendaScrollViewport(rowHeight: minimumRowHeight, rowSpacing: rowSpacing, rowLimit: limit) {
+                AgendaScrollViewport(
+                    rowHeight: minimumRowHeight,
+                    rowSpacing: rowSpacing,
+                    rowLimit: limit,
+                    alignsToWholeRows: tentatives.isEmpty
+                ) {
                     GeometryReader { viewport in
                         ScrollView {
                             agendaRows
