@@ -310,6 +310,28 @@ final class HomeWhitespaceUITests: XCTestCase {
         capture("panel-work-day-explanation")
     }
 
+    func testSaturdayCanSwitchFromOffDayToWorkDay() {
+        launchHome(theme: "softMinimal")
+        let today = app.buttons["calendar-date-2026-09-01"]
+        let saturday = app.buttons["calendar-date-2026-09-05"]
+        let offLabel = saturday.label
+        XCTAssertFalse(offLabel.contains("仕事の日"))
+        saturday.tap()
+
+        let toggle = app.buttons["workDayToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オフ")
+        XCTAssertTrue(today.label.contains("今日"))
+        XCTAssertTrue(saturday.isSelected)
+        capture("soft-minimal-saturday-off")
+
+        toggle.tap()
+        XCTAssertTrue(saturday.wait(for: \.label, toEqual: offLabel + "、仕事の日", timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オン")
+        XCTAssertTrue(saturday.isSelected)
+        capture("soft-minimal-saturday-work")
+    }
+
     func testInlinePanelSeveralEventsScreenshotAndAdd() {
         launchHome(theme: "softMinimal")
         app.buttons["calendar-date-2026-09-02"].tap()
