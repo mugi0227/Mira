@@ -23,6 +23,17 @@ struct WorkDayResolver: Sendable {
         }
     }
 
+    func intervals(overlapping window: DateInterval, rules: [BaseAvailabilityRule], calendar: Calendar) -> [DateInterval] {
+        var day = calendar.startOfDay(for: window.start)
+        var result: [DateInterval] = []
+        while day < window.end {
+            result += intervals(on: day, rules: rules, calendar: calendar)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return result.filter { $0.start < window.end && $0.end > window.start }
+    }
+
     func intervals(on date: Date, rules: [BaseAvailabilityRule], calendar: Calendar = .mira) -> [DateInterval] {
         let day = calendar.startOfDay(for: date)
         return effectiveRules(on: date, rules: rules, calendar: calendar).compactMap { rule in

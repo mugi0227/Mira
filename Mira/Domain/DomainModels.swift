@@ -298,6 +298,7 @@ struct MarginGoalSnapshot: Identifiable, Hashable, Sendable {
     var isEnabled: Bool
     var customTitle: String? = nil
     var durationMinutes: Int? = nil
+    var isTentative = false
 
     var title: String { kind == .custom ? (customTitle ?? kind.title) : kind.title }
     var effectiveDurationMinutes: Int { max(30, durationMinutes ?? durationHours * 60) }

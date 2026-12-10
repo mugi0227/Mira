@@ -49,6 +49,7 @@ struct WhitespaceGoalStatus: Identifiable, Sendable {
 struct WhitespaceGoalNudgeEvaluator: Sendable {
     var calendar: Calendar = .mira
     var workDays = WorkDayResolver()
+    var sleepSchedule = SleepSchedule.standard
 
     private struct Demand {
         let goal: MarginGoalSnapshot
@@ -155,12 +156,16 @@ struct WhitespaceGoalNudgeEvaluator: Sendable {
         guard now < month.end else { return [] }
         let occupied = items.filter { $0.countsAgainstWhitespace || $0.kind == .margin }.map(\.occupiedInterval)
         var free: [DateInterval] = []
-        var day = max(month.start, calendar.startOfDay(for: now))
+        let start = max(month.start, now)
+        var day = calendar.startOfDay(for: start).addingDays(-1, calendar: calendar)
         while day < month.end {
             free += DayFreeSlot.freeIntervals(
                 on: day, occupied: occupied, baseRules: baseRules,
-                notBefore: now, calendar: calendar, workDays: workDays
-            )
+                notBefore: start, calendar: calendar, workDays: workDays, sleepSchedule: sleepSchedule
+            ).compactMap { interval in
+                let end = min(interval.end, month.end)
+                return interval.start < end ? DateInterval(start: interval.start, end: end) : nil
+            }
             day = day.addingDays(1, calendar: calendar)
         }
         return free

@@ -149,6 +149,8 @@ final class MiraStore {
 
     var now: Date { clock.now }
 
+    var sleepSchedule = SleepSchedule.standard
+
     var currentMonthGoals: [MarginGoalSnapshot] {
         let key = MonthKey(date: selectedMonth)
         return goals.filter { $0.year == key.year && $0.month == key.month }
@@ -157,7 +159,7 @@ final class MiraStore {
 
     var currentMonthNudge: WhitespaceGoalNudge? {
         guard marginNudgeThreshold != .off else { return nil }
-        return WhitespaceGoalNudgeEvaluator(workDays: workDayResolver).evaluate(
+        return WhitespaceGoalNudgeEvaluator(workDays: workDayResolver, sleepSchedule: sleepSchedule).evaluate(
             month: selectedMonth,
             now: now,
             items: items,
@@ -338,6 +340,8 @@ final class MiraStore {
         try context.delete(model: CalendarItemEntity.self)
         try context.delete(model: MarginGoalEntity.self)
         try context.delete(model: BaseRuleEntity.self)
+        settingsEntity?.sleepWakeMinute = nil
+        settingsEntity?.sleepBedtimeMinute = nil
         try clearWorkDayOverrides()
         settingsEntity?.excludeHolidaysFromWorkDays = true
         excludeHolidaysFromWorkDays = true

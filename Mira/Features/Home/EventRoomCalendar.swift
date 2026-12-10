@@ -11,6 +11,7 @@ struct EventRoomCalendar: View {
     let items: [CalendarItemSnapshot]
     let baseRules: [BaseAvailabilityRule]
     let workDays: WorkDayResolver
+    let sleepSchedule: SleepSchedule
     let referenceDate: Date
     let weekStartDay: WeekStartDay
     let palette: MiraThemePalette
@@ -28,10 +29,12 @@ struct EventRoomCalendar: View {
         weekStartDay: WeekStartDay,
         palette: MiraThemePalette,
         loadMonth: @escaping (Date) async -> Void = { _ in },
-        workDays: WorkDayResolver = WorkDayResolver()
+        workDays: WorkDayResolver = WorkDayResolver(),
+        sleepSchedule: SleepSchedule = .standard
     ) {
         self.loadMonth = loadMonth
         self.workDays = workDays
+        self.sleepSchedule = sleepSchedule
         _selectedDate = selectedDate
         self.durationMinutes = durationMinutes
         self.items = items
@@ -105,15 +108,16 @@ struct EventRoomCalendar: View {
         let today = calendar.startOfDay(for: referenceDate)
         var result: [Date: DayFreeSlot] = [:]
         for date in cells where date >= today {
-            let dayRange = DateInterval(start: date, end: date.addingDays(1, calendar: calendar))
-            let dayItems = items.filter { $0.occupiedInterval.intersects(dayRange) }
+            let wakingWindow = sleepSchedule.wakingWindow(on: date, calendar: calendar)
+            let dayItems = items.filter { $0.occupiedInterval.intersects(wakingWindow) }
             result[date] = DayFreeSlot(
                 date: date,
                 items: dayItems,
                 baseRules: baseRules,
                 notBefore: calendar.isDate(date, inSameDayAs: referenceDate) ? referenceDate : nil,
                 calendar: calendar,
-                workDays: workDays
+                workDays: workDays,
+                sleepSchedule: sleepSchedule
             )
         }
         return result

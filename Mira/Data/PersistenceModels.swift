@@ -18,6 +18,8 @@ final class AppSettingsEntity {
     var whitespaceMeterDirectionRaw: String?
     var deviceHolidaysEnabled: Bool?
     var trendSuggestionsEnabled: Bool?
+    var sleepWakeMinute: Int?
+    var sleepBedtimeMinute: Int?
     var createdAt: Date
     var updatedAt: Date
 
@@ -159,6 +161,7 @@ final class MarginGoalEntity {
     var isEnabled: Bool
     var customTitle: String? = nil
     var durationMinutes: Int? = nil
+    var isTentative: Bool? = nil
 
     init(snapshot: MarginGoalSnapshot) {
         id = snapshot.id
@@ -171,6 +174,7 @@ final class MarginGoalEntity {
         isEnabled = snapshot.isEnabled
         customTitle = snapshot.customTitle
         durationMinutes = snapshot.durationMinutes
+        isTentative = snapshot.isTentative ? true : nil
     }
 
     var snapshot: MarginGoalSnapshot {
@@ -184,7 +188,8 @@ final class MarginGoalEntity {
             priority: priority,
             isEnabled: isEnabled,
             customTitle: customTitle,
-            durationMinutes: durationMinutes
+            durationMinutes: durationMinutes,
+            isTentative: isTentative ?? false
         )
     }
 }
