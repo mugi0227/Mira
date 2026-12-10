@@ -218,15 +218,16 @@ struct MonthCalendarGrid: View {
         let agendaPreviewHeight = cellHeight - (showsRokuyo ? rokuyoHeight : 0) - (showsHoliday ? 12 : 0)
         let holidayLabel = showsHoliday ? "" : holiday.map { "、\($0)" } ?? ""
         let dayLabel = "\(date.japaneseShortDate)を開く" + (isToday ? "、今日" : "") + (isWorkDay ? "、仕事の日" : "")
+        let entryCount = dayItems.count + tentatives.count
         let visibleItemLimit = if fitsAvailableHeight {
-            agendaPreviewHeight >= 54 || dayItems.count == 1 ? 1 : 0
+            agendaPreviewHeight >= 54 || (entryCount == 1 && dayItems.count == 1) ? 1 : 0
         } else if privacyMode {
             holiday == nil ? 3 : 2
         } else {
             isCompact ? (holiday == nil ? 1 : 0) : (holiday == nil ? 2 : 1)
         }
-        let canReplaceOverflowWithTentative = !isCompact && holiday == nil
-            && dayItems.count <= 1 && dayItems.count + tentatives.count == visibleItemLimit + 1
+        let canReplaceOverflowWithTentative = !fitsAvailableHeight && !isCompact && holiday == nil
+            && dayItems.count <= 1 && entryCount == visibleItemLimit + 1
         let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
         let preview = Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
         let visibleEvents = dayItems.prefix(preview.events)

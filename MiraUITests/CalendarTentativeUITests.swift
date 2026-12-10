@@ -1,6 +1,33 @@
 import XCTest
 
 final class CalendarTentativeUITests: XCTestCase {
+    func testMixedEntriesStayInsideCompressedDayCell() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing", "-reset-demo", "-seed-calendar-tentatives", "-ui-theme", "softMinimal",
+            "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"
+        ]
+        app.launch()
+        if app.buttons["おすすめを確認"].waitForExistence(timeout: 5) {
+            app.buttons["おすすめを確認"].tap()
+            app.buttons["余白を置いて始める"].tap()
+        }
+
+        app.buttons["calendar-date-2026-09-01"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["inlineDayPanel"].firstMatch.waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        let nextWeek = app.buttons["calendar-date-2026-09-09"]
+        let overflow = app.buttons["calendar-overflow-2026-09-02"]
+        capture("compressed-mixed-entries")
+        XCTAssertTrue(overflow.exists)
+        XCTAssertLessThanOrEqual(overflow.frame.maxY, nextWeek.frame.minY)
+        XCTAssertEqual(overflow.label, "ほか2件の予定を表示")
+    }
+
     func testTentativeChipsAndOverduePromptAcrossCalendarSurfaces() {
         continueAfterFailure = false
         let app = XCUIApplication()
