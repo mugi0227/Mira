@@ -1,7 +1,7 @@
 import XCTest
 
 final class WorkDayUITests: XCTestCase {
-    func testWorkDayMarksBandsToggleAndExplanation() {
+    func testWorkDayStatusBandsToggleAndExplanation() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal",
@@ -16,23 +16,10 @@ final class WorkDayUITests: XCTestCase {
         XCTAssertTrue(element("monthCalendar").waitForExistence(timeout: 12))
         let weekday = app.buttons["calendar-date-2026-09-01"]
         XCTAssertTrue(weekday.label.contains("仕事の日"))
-        XCTAssertTrue(element("workDayMark-2026-09-01").exists)
-        XCTAssertFalse(element("workDayMark-2026-09-06").exists)
+        XCTAssertFalse(element("workDayMark-2026-09-01").exists)
         XCTAssertFalse(app.buttons["calendar-date-2026-09-06"].label.contains("仕事の日"))
         for day in ["21", "22", "23"] {
-            XCTAssertFalse(element("workDayMark-2026-09-\(day)").exists)
             XCTAssertFalse(app.buttons["calendar-date-2026-09-\(day)"].label.contains("仕事の日"))
-        }
-        for day in ["01", "10", "17", "24"] {
-            let ring = element("whitespace-2026-09-\(day)").frame
-            let mark = element("workDayMark-2026-09-\(day)").frame
-            let cell = element("calendar-day-2026-09-\(day)").frame
-            XCTAssertGreaterThanOrEqual(mark.width, 11)
-            XCTAssertGreaterThanOrEqual(cell.maxX - mark.maxX, 6)
-            XCTAssertGreaterThanOrEqual(cell.maxY - mark.maxY, 6)
-            let dx = max(mark.minX - ring.midX, ring.midX - mark.maxX, 0)
-            let dy = max(mark.minY - ring.midY, ring.midY - mark.maxY, 0)
-            XCTAssertGreaterThanOrEqual(hypot(dx, dy) - ring.width / 2, 3, "Work mark must clear the ring on September \(day)")
         }
         capture("work-day-month", app: app)
 
@@ -69,7 +56,6 @@ final class WorkDayUITests: XCTestCase {
         app.buttons["閉じる"].tap()
         timelineBar.buttons.firstMatch.tap()
         XCTAssertTrue(element("monthCalendar").waitForExistence(timeout: 5))
-        XCTAssertFalse(element("workDayMark-2026-09-01").exists)
         XCTAssertFalse(weekday.label.contains("仕事の日"))
         XCTAssertTrue(element("whitespace-2026-09-01").label.contains("16時間"))
         capture("work-day-month-off", app: app)

@@ -94,6 +94,8 @@ final class HomeWhitespaceUITests: XCTestCase {
 
         XCTAssertTrue(today.label.contains("今日"))
         XCTAssertFalse(today.isSelected)
+        XCTAssertTrue(today.label.contains("仕事の日"))
+        XCTAssertTrue(otherDay.label.contains("仕事の日"))
 
         otherDay.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
@@ -280,11 +282,12 @@ final class HomeWhitespaceUITests: XCTestCase {
 
     func testInlinePanelWorkDayToggleUpdatesMonthAndExplains() {
         launchHome(theme: "softMinimal")
-        app.buttons["calendar-date-2026-09-03"].tap()
+        let workDate = app.buttons["calendar-date-2026-09-03"]
+        workDate.tap()
         let toggle = app.buttons["workDayToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        let mark = element("workDayMark-2026-09-03")
-        XCTAssertTrue(mark.exists)
+        let workLabel = workDate.label
+        XCTAssertTrue(workLabel.hasSuffix("、仕事の日"))
         XCTAssertEqual(toggle.value as? String, "オン")
         XCTAssertEqual(app.buttons["inlineDayTimeBar"].value as? String, "仕事 9:00–18:00")
         XCTAssertEqual(element("inlineDayWork-0").label, "仕事  9:00–18:00")
@@ -292,14 +295,14 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 0)
         capture("panel-work-no-events")
         toggle.tap()
-        XCTAssertTrue(mark.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(workDate.wait(for: \.label, toEqual: String(workLabel.dropLast("、仕事の日".count)), timeout: 5))
         XCTAssertEqual(toggle.value as? String, "オフ")
         XCTAssertFalse((app.buttons["inlineDayTimeBar"].value as? String ?? "").contains("仕事"))
         XCTAssertFalse(element("inlineDayWork-0").exists)
         XCTAssertTrue(element("inlineDayEmpty").exists)
         capture("panel-nonwork-no-events")
         toggle.tap()
-        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        XCTAssertTrue(workDate.wait(for: \.label, toEqual: workLabel, timeout: 5))
         XCTAssertEqual(app.buttons["inlineDayTimeBar"].value as? String, "仕事 9:00–18:00")
         capture("panel-work-day")
         app.buttons["workDayInfoButton"].tap()
