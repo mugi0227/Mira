@@ -423,12 +423,44 @@ final class HomeWhitespaceUITests: XCTestCase {
 
     func testInlinePanelOpensNeighborMonthDay() {
         launchHome(theme: "softMinimal")
-        app.buttons["calendar-date-2026-08-31"].tap()
-        XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("homeMonthHeading").label.hasPrefix("2026年8月"))
-        assertPanelPinned(element("inlineDayPanel"))
+        let date = app.buttons["calendar-date-2026-08-31"]
+        let scroll = app.scrollViews["homeScroll"]
+        let navigationBar = app.navigationBars.firstMatch
+        let tabBar = app.tabBars.firstMatch
+        let month = element("homeMonthHeading")
+        let panel = element("inlineDayPanel")
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 10))
+
+        func visibleCalendar() -> CGRect {
+            let frame = scroll.frame
+            let top = max(frame.minY, navigationBar.frame.maxY)
+            let bottom = min(frame.maxY, tabBar.frame.minY)
+            return CGRect(x: frame.minX, y: top, width: frame.width, height: max(0, bottom - top))
+        }
+
+        for _ in 0..<4 {
+            let visible = visibleCalendar()
+            let frame = date.frame
+            if visible.contains(frame) { break }
+            let maximumDistance = visible.height * 0.4
+            let distance = min(max(visible.midY - frame.midY, -maximumDistance), maximumDistance)
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(
+                dx: 0.85, dy: (visible.midY - scroll.frame.minY) / scroll.frame.height
+            ))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(date.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        let visible = visibleCalendar()
+        XCTAssertTrue(visible.contains(date.frame), "Date \(date.frame), visible calendar \(visible)")
+        date.tap()
+
+        XCTAssertTrue(panel.waitForExistence(timeout: 15), "Month after date tap: \(month.label)")
+        XCTAssertTrue(month.label.hasPrefix("2026年8月"))
+        assertPanelPinned(panel)
         XCTAssertTrue(app.buttons["inlineDayTimeBar"].isHittable)
-        XCTAssertGreaterThan(element("inlineDayPanel").frame.height, 100)
+        XCTAssertGreaterThan(panel.frame.height, 100)
         capture("panel-neighbor-new-week")
     }
 

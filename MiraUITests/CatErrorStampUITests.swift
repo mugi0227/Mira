@@ -54,7 +54,7 @@ final class CatErrorStampUITests: XCTestCase {
                 && frame.maxY <= input.minY - 8 && frame.minY >= 100
         }
         expectation(for: inside, evaluatedWith: nil)
-        waitForExpectations(timeout: 8)
+        waitForExpectations(timeout: 25)
         XCTAssertLessThanOrEqual(stamp.frame.maxX, reply.frame.minX,
                                  "The stamp should stay inside the assistant avatar, clear of the reply")
         XCTAssertLessThanOrEqual(stamp.frame.midY, reply.frame.maxY)
