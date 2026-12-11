@@ -107,6 +107,17 @@ final class MiraStyleTests: XCTestCase {
         }
     }
 
+    func testVividBlueLightUsesWhiteAndHighContrastCalendarAccents() {
+        let vivid = MiraThemePalette(kind: .softMinimal, colorScheme: .light, colorStyle: .vividBlue)
+        let standard = MiraThemePalette(kind: .softMinimal, colorScheme: .light)
+        XCTAssertEqual(luminance(vivid.background), 1, accuracy: 0.001)
+        XCTAssertEqual(luminance(vivid.surface), 1, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual((luminance(vivid.onAccent) + 0.05) / (luminance(vivid.accent) + 0.05), 7)
+        XCTAssertGreaterThanOrEqual((luminance(vivid.accentSoft) + 0.05) / (luminance(vivid.calendarRingStroke) + 0.05), 4.5)
+        XCTAssertEqual(vivid.calendarRingStroke, vivid.accent)
+        XCTAssertEqual(standard.calendarRingStroke, standard.accent.opacity(0.75))
+    }
+
     func testMissingOrUnknownColorChoiceDefaultsToBlue() async throws {
         let store = makeStore(try makeContainer())
         await store.bootstrap()

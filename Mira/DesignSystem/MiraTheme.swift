@@ -11,6 +11,7 @@ struct MiraThemePalette {
     let secondaryText: Color
     let accent: Color
     let accentSoft: Color
+    let calendarRingStroke: Color
     let rest: Color
     let reading: Color
     let important: Color
@@ -32,7 +33,7 @@ struct MiraThemePalette {
         case (.blue, true):
             colors = (0x18232E, 0x243342, 0xAED4F3, 0x344B60)
         case (.vividBlue, false):
-            colors = (0xF0F6FF, 0xFFFFFF, 0x256AC4, 0xDCEAFF)
+            colors = (0xFFFFFF, 0xFFFFFF, 0x154FBD, 0xD5E5FF)
         case (.vividBlue, true):
             colors = (0x121F34, 0x1B2D49, 0x79B6FF, 0x244773)
         case (.sage, false):
@@ -55,6 +56,7 @@ struct MiraThemePalette {
         secondaryText = Color(hex: isDark ? 0xBDC8D1 : 0x5C6B78)
         accent = Color(hex: colors.accent)
         accentSoft = Color(hex: colors.soft)
+        calendarRingStroke = colorStyle == .vividBlue ? accent : accent.opacity(0.75)
         rest = Color(hex: isDark ? 0x35483D : 0xDCE9E2)
         reading = Color(hex: isDark ? 0x4A4135 : 0xEEE4D5)
         important = Color(hex: isDark ? 0x503A40 : 0xF0DDE1)
