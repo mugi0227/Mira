@@ -174,6 +174,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(today.isSelected)
         XCTAssertTrue(today.label.contains("今日"))
         XCTAssertFalse(otherDay.isSelected)
+        assertRingClearsCellEdges("2026-09-01")
+        capture("soft-minimal-today-selected")
 
         today.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
@@ -364,6 +366,11 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertEqual(ring.frame.midX, day.frame.midX, accuracy: 1)
         XCTAssertEqual(ring.frame.midY, day.frame.midY, accuracy: 1)
         assertRingClearsCellEdges("2026-09-30")
+        let cell = element("calendar-day-2026-09-30")
+        let chip = cell.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "歯医者")).firstMatch
+        XCTAssertTrue(chip.isHittable)
+        XCTAssertGreaterThanOrEqual(chip.frame.minY, ring.frame.maxY)
+        XCTAssertLessThanOrEqual(chip.frame.maxY, cell.frame.maxY)
         capture("panel-last-week")
         let dayBeforeScroll = day.frame
         for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
@@ -556,6 +563,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         let ring = element("whitespace-\(date)").frame
         XCTAssertFalse(ring.isEmpty, file: file, line: line)
         XCTAssertTrue(cell.insetBy(dx: 2.25, dy: 2.25).contains(ring), "Ring \(ring) must clear cell edges \(cell)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(ring.minY - cell.minY, 4.25, "Ring must leave visible space below the selection outline", file: file, line: line)
     }
 
     private func element(_ id: String) -> XCUIElement {

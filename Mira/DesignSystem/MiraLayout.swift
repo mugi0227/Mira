@@ -20,6 +20,8 @@ enum MiraLayout {
         static let friendTitlePreviewHeight: CGFloat = 40
         static let friendTitleRowChrome: CGFloat = 44
         static let dateFontSize: CGFloat = 18
+        static let dateToAgendaSpacing: CGFloat = 2
+        static let dateRingOffset: CGFloat = 1
         static let chipFontSize: CGFloat = 10
         static let chipIconSize: CGFloat = 6.5
         static let chipHeight: CGFloat = 18
