@@ -499,12 +499,6 @@ private struct ImportCandidateRow: View {
         if newKind != .event {
             candidate.isImportantTime = false
         }
-        if newKind == .birthday {
-            let start = Calendar.mira.startOfDay(for: candidate.start)
-            candidate.start = start
-            candidate.end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-            candidate.isAllDay = true
-        }
         if newKind.calendarItemKind == .margin {
             candidate.colorTag = nil
         } else if candidate.colorTag == nil {
@@ -513,6 +507,7 @@ private struct ImportCandidateRow: View {
     }
 
     private var timeText: String {
+        if candidate.kind == .birthday { return "終日" }
         let calendar = Calendar.mira
         let lastDay = candidate.end.addingTimeInterval(-1)
         let span = calendar.isDate(candidate.start, inSameDayAs: lastDay) ? "" : "〜\(lastDay.japaneseShortDate)"
