@@ -369,7 +369,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         let panelFrame = panel.frame
         let work = element("workDayToggle")
         XCTAssertTrue(work.exists)
-        XCTAssertEqual(work.label, "仕事 9:00–18:00")
+        XCTAssertEqual(work.label, "仕事の日")
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(event.exists)
         XCTAssertLessThan(work.frame.maxY, event.frame.minY)
@@ -427,7 +427,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
     }
 
-    func testInlinePanelWorkDayToggleUpdatesMonthAndExplains() {
+    func testInlinePanelWorkDayIconUpdatesMonthAndExplains() {
         launchHome(theme: "softMinimal")
         let workDate = app.buttons["calendar-date-2026-09-03"]
         workDate.tap()
@@ -437,12 +437,12 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(workLabel.hasSuffix("、仕事の日"))
         XCTAssertEqual(toggle.value as? String, "オン")
         XCTAssertEqual(app.buttons["inlineDayTimeBar"].value as? String, "仕事 9:00–18:00")
-        XCTAssertEqual(toggle.label, "仕事 9:00–18:00")
+        XCTAssertEqual(toggle.label, "仕事の日")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "workDayToggle").count, 1)
         XCTAssertFalse(app.descendants(matching: .any)["inlineDayWork-0"].exists)
-        let panel = element("inlineDayPanel")
         XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
-        XCTAssertGreaterThan(toggle.frame.width, panel.frame.width * 0.6)
+        XCTAssertEqual(toggle.frame.width, 44, accuracy: 1)
+        XCTAssertEqual(toggle.frame.midY, app.buttons["inlineDayAdd"].frame.midY, accuracy: 1)
         XCTAssertLessThan(toggle.frame.maxY, app.buttons["inlineDayTimeBar"].frame.minY)
         XCTAssertFalse(element("inlineDayEmpty").exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 0)
@@ -451,7 +451,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(workDate.wait(for: \.label, toEqual: String(workLabel.dropLast("、仕事の日".count)), timeout: 5))
         XCTAssertEqual(toggle.value as? String, "オフ")
         XCTAssertFalse((app.buttons["inlineDayTimeBar"].value as? String ?? "").contains("仕事"))
-        XCTAssertEqual(toggle.label, "仕事 なし")
+        XCTAssertEqual(toggle.label, "仕事の日")
         XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
         XCTAssertTrue(element("inlineDayEmpty").exists)
         capture("panel-nonwork-no-events")
@@ -459,7 +459,10 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(workDate.wait(for: \.label, toEqual: workLabel, timeout: 5))
         XCTAssertEqual(app.buttons["inlineDayTimeBar"].value as? String, "仕事 9:00–18:00")
         capture("panel-work-day")
-        app.buttons["workDayInfoButton"].tap()
+        toggle.press(forDuration: 1)
+        let info = app.buttons["仕事の日について"]
+        XCTAssertTrue(info.waitForExistence(timeout: 5))
+        info.tap()
         XCTAssertTrue(element("workDayExplanation").waitForExistence(timeout: 5))
         capture("panel-work-day-explanation")
     }
