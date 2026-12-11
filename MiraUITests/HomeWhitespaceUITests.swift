@@ -157,6 +157,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(today.isSelected)
         XCTAssertTrue(today.label.contains("仕事の日"))
         XCTAssertTrue(otherDay.label.contains("仕事の日"))
+        assertRingClearsCellEdges("2026-09-01")
+        capture("soft-minimal-today-normal-grid")
 
         otherDay.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
@@ -164,6 +166,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertFalse(otherDay.label.contains("今日"))
         XCTAssertFalse(today.isSelected)
         XCTAssertTrue(today.label.contains("今日"))
+        assertRingClearsCellEdges("2026-09-01")
+        assertRingClearsCellEdges("2026-09-02")
         capture("soft-minimal-today-and-opened-day")
 
         today.tap()
@@ -265,11 +269,15 @@ final class HomeWhitespaceUITests: XCTestCase {
     func testInlinePanelPlacementToggleEmptyAndEventDetail() {
         launchHome(theme: "softMinimal")
         let day = app.buttons["calendar-date-2026-09-02"]
+        let expandedRowHeight = app.buttons["calendar-date-2026-09-09"].frame.minY - day.frame.minY
         day.tap()
         let panel = element("inlineDayPanel")
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(panel.frame.minY, day.frame.maxY)
-        XCTAssertLessThan(panel.frame.maxY, app.buttons["calendar-date-2026-09-07"].frame.minY)
+        assertPanelPinned(panel)
+        assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
+        XCTAssertLessThan(app.buttons["calendar-date-2026-09-09"].frame.minY - day.frame.minY, expandedRowHeight)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 1)
         capture("panel-busy")
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(event.exists)
@@ -278,13 +286,59 @@ final class HomeWhitespaceUITests: XCTestCase {
         app.buttons["閉じる"].tap()
         day.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["calendar-date-2026-09-09"].frame.minY - day.frame.minY, expandedRowHeight, accuracy: 2)
         app.buttons["calendar-date-2026-09-03"].tap()
-        element("workDayToggle").tap()
+        let toggle = element("workDayToggle")
+        XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "オン")
+        toggle.tap()
+        let switchedOff = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            toggle.value as? String == "オフ"
+        }, object: nil)
+        if XCTWaiter.wait(for: [switchedOff], timeout: 2) == .timedOut, toggle.value as? String == "オン" {
+            XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            if toggle.value as? String == "オン" { toggle.tap() }
+        }
         XCTAssertTrue(element("inlineDayEmpty").waitForExistence(timeout: 5))
         XCTAssertEqual(element("workDayToggle").value as? String, "オフ")
         capture("panel-empty")
         app.buttons["inlineDayTimeBar"].tap()
         XCTAssertTrue(app.buttons["この日に予定を追加"].waitForExistence(timeout: 5))
+    }
+
+    func testLandscapeSelectedDayScrollsToEventDetails() {
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        launchHome(theme: "softMinimal")
+        app.buttons["calendar-date-2026-09-02"].tap()
+        XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        capture("panel-landscape-selected")
+        let panelScroll = app.scrollViews["inlineDayPanel"]
+        XCTAssertTrue(panelScroll.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.scrollViews["selectedDayEventScroll"].exists)
+
+        let add = app.buttons["inlineDayAdd"]
+        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
+        for _ in 0..<3 where add.isHittable || !event.isHittable {
+            let forward = add.isHittable || event.frame.midY > panelScroll.frame.midY
+            let start = panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.75 : 0.25))
+            let end = panelScroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.25 : 0.75))
+            start.press(forDuration: 0.01, thenDragTo: end)
+        }
+        XCTAssertFalse(add.isHittable)
+        XCTAssertTrue(event.isHittable)
+        capture("panel-landscape-event")
+        event.tap()
+        XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
+        app.buttons["閉じる"].tap()
+        XCTAssertFalse(app.buttons["inlineDayAdd"].isHittable)
+
+        app.buttons["calendar-date-2026-09-01"].tap()
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(panelScroll.staticTexts["2026年9月1日(火)"].isHittable)
     }
 
     func testInlinePanelLastWeekScreenshot() {
@@ -294,11 +348,10 @@ final class HomeWhitespaceUITests: XCTestCase {
         day.tap()
         let panel = element("inlineDayPanel")
         let scroll = app.scrollViews["homeScroll"]
-        for _ in 0..<6 where panel.frame.maxY > scroll.frame.maxY - 20 {
-            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-                .press(forDuration: 0.01, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
-        }
-        XCTAssertTrue(panel.exists)
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        assertPanelPinned(panel)
+        assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
+        let panelFrame = panel.frame
         let work = element("workDayToggle")
         XCTAssertTrue(work.exists)
         XCTAssertEqual(work.label, "仕事 9:00–18:00")
@@ -306,9 +359,18 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(event.exists)
         XCTAssertLessThan(work.frame.maxY, event.frame.minY)
         XCTAssertFalse(element("inlineDayEmpty").exists)
+        let ring = element("whitespace-2026-09-30")
+        XCTAssertGreaterThan(ring.frame.width, 18)
+        XCTAssertEqual(ring.frame.midX, day.frame.midX, accuracy: 1)
+        XCTAssertEqual(ring.frame.midY, day.frame.midY, accuracy: 1)
+        assertRingClearsCellEdges("2026-09-30")
         capture("panel-last-week")
+        let dayBeforeScroll = day.frame
         for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
-        XCTAssertLessThan(panel.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
+        XCTAssertNotEqual(day.frame, dayBeforeScroll)
+        XCTAssertEqual(panel.frame.minY, panelFrame.minY, accuracy: 2)
+        XCTAssertEqual(panel.frame.maxY, panelFrame.maxY, accuracy: 2)
+        assertPanelPinned(panel)
         capture("panel-last-week-max-scroll")
     }
 
@@ -317,10 +379,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         app.buttons["calendar-date-2026-08-31"].tap()
         XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
         XCTAssertTrue(element("homeMonthHeading").label.hasPrefix("2026年8月"))
-        let scroll = app.scrollViews["homeScroll"]
-        for _ in 0..<6 where !app.buttons["inlineDayTimeBar"].isHittable {
-            scroll.swipeUp()
-        }
+        assertMonthFitsAbovePanel(firstDay: "2026-08-01", lastDay: "2026-08-31")
         XCTAssertTrue(app.buttons["inlineDayTimeBar"].isHittable)
         XCTAssertGreaterThan(element("inlineDayPanel").frame.height, 100)
         capture("panel-neighbor-new-week")
@@ -333,10 +392,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         app.buttons["calendar-date-2026-09-09"].tap()
         XCTAssertTrue(panel.exists)
-        let belowWeek = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            panel.exists && panel.frame.minY > self.app.buttons["calendar-date-2026-09-09"].frame.maxY
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [belowWeek], timeout: 5), .completed)
+        XCTAssertTrue(panel.staticTexts["2026年9月9日(水)"].exists)
+        assertPanelPinned(panel)
         app.buttons["calendar-date-2026-09-09"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
     }
@@ -357,7 +414,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         let panel = element("inlineDayPanel")
         XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
         XCTAssertGreaterThan(toggle.frame.width, panel.frame.width * 0.6)
-        XCTAssertGreaterThan(toggle.frame.minY, app.buttons["inlineDayTimeBar"].frame.maxY)
+        XCTAssertLessThan(toggle.frame.maxY, app.buttons["inlineDayTimeBar"].frame.minY)
         XCTAssertFalse(element("inlineDayEmpty").exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 0)
         capture("panel-work-no-events")
@@ -403,9 +460,11 @@ final class HomeWhitespaceUITests: XCTestCase {
     func testInlinePanelSeveralEventsScreenshotAndAdd() {
         launchHome(theme: "softMinimal")
         app.buttons["calendar-date-2026-09-02"].tap()
-        Thread.sleep(forTimeInterval: 1)
-        for title in ["打ち合わせ", "カフェでひと息"] {
-            app.buttons["inlineDayAdd"].tap()
+        let add = app.buttons["inlineDayAdd"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
+        for (index, title) in ["打ち合わせ", "カフェでひと息", "資料の確認", "本を買う", "友達に電話"].enumerated() {
+            add.tap()
             let field = app.textFields["例：友達とご飯"]
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap()
@@ -413,19 +472,54 @@ final class HomeWhitespaceUITests: XCTestCase {
             app.navigationBars["予定を追加"].buttons["追加"].tap()
             let approve = app.buttons["このまま追加する"]
             if approve.waitForExistence(timeout: 3) { approve.tap() }
-            XCTAssertTrue(app.buttons["inlineDayAdd"].waitForExistence(timeout: 5))
+            XCTAssertTrue(add.waitForExistence(timeout: 5))
+            let dismissUndo = app.buttons["取り消しの案内を閉じる"]
+            if dismissUndo.exists { dismissUndo.tap() }
+            if index == 1 {
+                XCTAssertEqual(rows.count, 3)
+                XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))
+                assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
+                capture("panel-several-events")
+            }
         }
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).count, 3)
-        let dismissUndo = app.buttons["取り消しの案内を閉じる"]
-        if dismissUndo.exists { dismissUndo.tap() }
+        XCTAssertEqual(rows.count, 6)
         XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))
         let panel = element("inlineDayPanel")
+        assertPanelPinned(panel)
+        assertMonthFitsAbovePanel(firstDay: "2026-09-01", lastDay: "2026-09-30")
+        let panelFrame = panel.frame
+        let eventScroll = app.scrollViews["selectedDayEventScroll"]
+        XCTAssertTrue(eventScroll.exists)
+        let lastRow = rows.element(boundBy: 5)
+        XCTAssertFalse(lastRow.isHittable)
+        capture("panel-many-events-top")
+        for _ in 0..<4 where !eventScroll.frame.contains(lastRow.frame) { eventScroll.swipeUp() }
+        XCTAssertTrue(lastRow.isHittable)
+        XCTAssertTrue(eventScroll.frame.contains(lastRow.frame))
+        XCTAssertEqual(panel.frame.minY, panelFrame.minY, accuracy: 2)
+        XCTAssertEqual(panel.frame.maxY, panelFrame.maxY, accuracy: 2)
+        capture("panel-many-events-scrolled")
+        lastRow.tap()
+        XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
+    }
+
+    private func assertPanelPinned(_ panel: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let gap = app.tabBars.firstMatch.frame.minY - panel.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, 6, file: file, line: line)
+        XCTAssertLessThanOrEqual(gap, 32, file: file, line: line)
+        let calendarGap = panel.frame.minY - app.scrollViews["homeScroll"].frame.maxY
+        XCTAssertEqual(calendarGap, 8, accuracy: 2, file: file, line: line)
+    }
+
+    private func assertMonthFitsAbovePanel(firstDay: String, lastDay: String, file: StaticString = #filePath, line: UInt = #line) {
         let scroll = app.scrollViews["homeScroll"]
-        for _ in 0..<4 where panel.frame.maxY > app.tabBars.firstMatch.frame.minY - 16 {
-            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
-                .press(forDuration: 0.01, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.55)))
-        }
-        capture("panel-several-events")
+        let grid = element("monthCalendar")
+        XCTAssertTrue(app.buttons["calendar-date-\(firstDay)"].isHittable, file: file, line: line)
+        XCTAssertTrue(app.buttons["calendar-date-\(lastDay)"].isHittable, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(grid.frame.minY, scroll.frame.minY - 2, file: file, line: line)
+        XCTAssertLessThanOrEqual(grid.frame.maxY, scroll.frame.maxY + 2, file: file, line: line)
+        let panelGap = element("inlineDayPanel").frame.minY - grid.frame.maxY
+        XCTAssertEqual(panelGap, 16, accuracy: 2, file: file, line: line)
     }
 
     private func launchHome(theme: String) {
@@ -455,6 +549,13 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(goals.isHittable)
         XCTAssertGreaterThanOrEqual(goals.frame.minY, scroll.frame.minY)
         XCTAssertLessThanOrEqual(goals.frame.maxY, app.tabBars.firstMatch.frame.minY)
+    }
+
+    private func assertRingClearsCellEdges(_ date: String, file: StaticString = #filePath, line: UInt = #line) {
+        let cell = element("calendar-day-\(date)").frame
+        let ring = element("whitespace-\(date)").frame
+        XCTAssertFalse(ring.isEmpty, file: file, line: line)
+        XCTAssertTrue(cell.insetBy(dx: 2.25, dy: 2.25).contains(ring), "Ring \(ring) must clear cell edges \(cell)", file: file, line: line)
     }
 
     private func element(_ id: String) -> XCUIElement {

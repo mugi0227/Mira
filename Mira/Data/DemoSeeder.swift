@@ -84,6 +84,7 @@ enum DemoSeeder {
         if ProcessInfo.processInfo.arguments.contains("-seed-calendar-tentatives") {
             let slots = [
                 candidate(on: base, time: .afternoon, calendar: clock.calendar),
+                candidate(on: base.addingDays(1, calendar: clock.calendar), time: .afternoon, calendar: clock.calendar),
                 candidate(on: base.addingDays(3, calendar: clock.calendar), time: .afternoon, calendar: clock.calendar)
             ]
             context.insert(AdjustmentEntity(
