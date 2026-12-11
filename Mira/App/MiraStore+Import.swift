@@ -60,9 +60,22 @@ extension MiraStore {
                 case .margin(let marginKind):
                     let canonical = marginKind.canonicalKind
                     let key = MonthKey(date: candidate.start)
-                    let goalID = goals.first {
+                    let monthGoals = goals.filter {
                         $0.year == key.year && $0.month == key.month && $0.kind == canonical && $0.isEnabled
-                    }?.id
+                    }
+                    let goalID: UUID?
+                    if canonical == .custom {
+                        let candidateTitle = candidate.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let matched = monthGoals.filter { goal in
+                            guard let customTitle = goal.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  !customTitle.isEmpty else { return false }
+                            return candidateTitle.localizedCaseInsensitiveCompare(customTitle) == .orderedSame
+                                || candidateTitle.localizedCaseInsensitiveContains(customTitle)
+                        }
+                        goalID = matched.count == 1 ? matched[0].id : nil
+                    } else {
+                        goalID = monthGoals.first?.id
+                    }
                     snapshot = CalendarItemSnapshot(
                         id: UUID(),
                         title: candidate.title,

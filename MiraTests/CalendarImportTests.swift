@@ -292,6 +292,50 @@ final class CalendarImportCommitTests: XCTestCase {
         )
     }
 
+    func testImportCustomMarginMatchesGoalByTitleAndDoesNotMisattribute() throws {
+        let schema = Schema([
+            AppSettingsEntity.self, CalendarItemEntity.self, MarginGoalEntity.self,
+            BaseRuleEntity.self, AdjustmentEntity.self, PendingInvitationEntity.self,
+            LoadRuleEntity.self, ImportantPersonEntity.self, ConversationCaseEntity.self,
+            RebalanceProposalEntity.self
+        ])
+        let container = try ModelContainer(for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let store = MiraStore(container: container, classifier: RuleBasedSemanticClassifier(),
+            conversationInterpreter: RuleBasedConversationInterpreter(), draftStorage: DraftStorage())
+
+        let saunaGoal = MarginGoalSnapshot(
+            id: UUID(), year: 2026, month: 9, kind: .custom,
+            targetCount: 2, durationHours: 2, priority: 50, isEnabled: true, customTitle: "サウナ"
+        )
+        let cafeGoal = MarginGoalSnapshot(
+            id: UUID(), year: 2026, month: 9, kind: .custom,
+            targetCount: 2, durationHours: 2, priority: 50, isEnabled: true, customTitle: "カフェ"
+        )
+        container.mainContext.insert(MarginGoalEntity(snapshot: saunaGoal))
+        container.mainContext.insert(MarginGoalEntity(snapshot: cafeGoal))
+        try container.mainContext.save()
+        try store.refresh()
+
+        let candidates = [
+            ImportCandidate(
+                title: "カフェでゆっくり", start: TestFixtures.date(day: 12, hour: 15),
+                end: TestFixtures.date(day: 12, hour: 17), isAllDay: false,
+                kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
+            ),
+            ImportCandidate(
+                title: "散歩", start: TestFixtures.date(day: 13, hour: 15),
+                end: TestFixtures.date(day: 13, hour: 16), isAllDay: false,
+                kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
+            ),
+        ]
+
+        XCTAssertEqual(store.importCandidates(candidates), 2)
+        let byTitle = Dictionary(uniqueKeysWithValues: store.items.map { ($0.title, $0) })
+        XCTAssertEqual(byTitle["カフェでゆっくり"]?.sourceID, cafeGoal.id)
+        XCTAssertNil(byTitle["散歩"]?.sourceID, "unmatched custom margin must not link to an unrelated custom goal")
+    }
+
     func testImportAddsOnlySelectedPlansAndUndoesAsOne() async throws {
         let schema = Schema([
             AppSettingsEntity.self, CalendarItemEntity.self, MarginGoalEntity.self,
