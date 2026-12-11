@@ -312,8 +312,13 @@ final class CalendarImportCommitTests: XCTestCase {
             id: UUID(), year: 2026, month: 9, kind: .custom,
             targetCount: 2, durationHours: 2, priority: 50, isEnabled: true, customTitle: "カフェ"
         )
+        let morningCafeGoal = MarginGoalSnapshot(
+            id: UUID(), year: 2026, month: 9, kind: .custom,
+            targetCount: 2, durationHours: 2, priority: 50, isEnabled: true, customTitle: "朝カフェ"
+        )
         container.mainContext.insert(MarginGoalEntity(snapshot: saunaGoal))
         container.mainContext.insert(MarginGoalEntity(snapshot: cafeGoal))
+        container.mainContext.insert(MarginGoalEntity(snapshot: morningCafeGoal))
         let importantGoal = MarginGoalSnapshot(
             id: UUID(), year: 2026, month: 9, kind: .importantPeople,
             targetCount: 3, durationHours: 2, priority: 55, isEnabled: true
@@ -329,6 +334,11 @@ final class CalendarImportCommitTests: XCTestCase {
                 kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
             ),
             ImportCandidate(
+                title: "朝カフェ", start: TestFixtures.date(day: 12, hour: 9),
+                end: TestFixtures.date(day: 12, hour: 10), isAllDay: false,
+                kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
+            ),
+            ImportCandidate(
                 title: "散歩", start: TestFixtures.date(day: 13, hour: 15),
                 end: TestFixtures.date(day: 13, hour: 16), isAllDay: false,
                 kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
@@ -340,9 +350,10 @@ final class CalendarImportCommitTests: XCTestCase {
             ),
         ]
 
-        XCTAssertEqual(store.importCandidates(candidates), 3)
+        XCTAssertEqual(store.importCandidates(candidates), 4)
         let byTitle = Dictionary(uniqueKeysWithValues: store.items.map { ($0.title, $0) })
         XCTAssertEqual(byTitle["カフェでゆっくり"]?.sourceID, cafeGoal.id)
+        XCTAssertEqual(byTitle["朝カフェ"]?.sourceID, morningCafeGoal.id, "exact custom goal title match takes precedence over substring match")
         XCTAssertNil(byTitle["散歩"]?.sourceID, "unmatched custom margin must not link to an unrelated custom goal")
         let family = try XCTUnwrap(byTitle["家族と過ごす時間"])
         XCTAssertEqual(family.kind, .margin)

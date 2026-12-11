@@ -66,13 +66,22 @@ extension MiraStore {
                     let goalID: UUID?
                     if canonical == .custom {
                         let candidateTitle = candidate.title.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let matched = monthGoals.filter { goal in
+                        let titledGoals = monthGoals.compactMap { goal -> (UUID, String)? in
                             guard let customTitle = goal.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  !customTitle.isEmpty else { return false }
-                            return candidateTitle.localizedCaseInsensitiveCompare(customTitle) == .orderedSame
-                                || candidateTitle.localizedCaseInsensitiveContains(customTitle)
+                                  !customTitle.isEmpty else { return nil }
+                            return (goal.id, customTitle)
                         }
-                        goalID = matched.count == 1 ? matched[0].id : nil
+                        let exact = titledGoals.filter {
+                            candidateTitle.localizedCaseInsensitiveCompare($0.1) == .orderedSame
+                        }
+                        if exact.count == 1 {
+                            goalID = exact[0].0
+                        } else {
+                            let partial = titledGoals.filter {
+                                candidateTitle.localizedCaseInsensitiveContains($0.1)
+                            }
+                            goalID = partial.count == 1 ? partial[0].0 : nil
+                        }
                     } else {
                         goalID = monthGoals.first?.id
                     }
