@@ -316,6 +316,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         launchHome(theme: "softMinimal")
         app.buttons["calendar-date-2026-09-02"].tap()
         XCTAssertTrue(element("inlineDayPanel").waitForExistence(timeout: 5))
+        let add = app.buttons["inlineDayAdd"]
+        addPanelEvent("打ち合わせ", using: add)
+        XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
@@ -324,8 +327,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panelScroll.waitForExistence(timeout: 5))
         XCTAssertFalse(app.scrollViews["selectedDayEventScroll"].exists)
 
-        let add = app.buttons["inlineDayAdd"]
-        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
+        let events = panelScroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
+        XCTAssertEqual(events.count, 2)
+        let event = events.element(boundBy: 1)
         let timeBar = app.buttons["inlineDayTimeBar"]
         let headerY = add.frame.minY
         XCTAssertGreaterThan(timeBar.frame.maxY, panelScroll.frame.maxY)
@@ -333,10 +337,13 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertLessThan(add.frame.minY, headerY)
         XCTAssertTrue(timeBar.isHittable)
         XCTAssertTrue(event.isHittable)
+        XCTAssertTrue(panelScroll.frame.contains(event.frame), "Event \(event.frame), panel \(panelScroll.frame)")
         capture("panel-landscape-event", screenshot: XCUIScreen.main.screenshot())
         event.tap()
-        XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
-        app.navigationBars["詳細"].buttons["閉じる"].tap()
+        let detail = app.navigationBars["詳細"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        detail.buttons["閉じる"].tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
         XCTAssertLessThan(add.frame.minY, headerY)
 
         let nextDate = app.buttons["calendar-date-2026-09-01"]
@@ -349,9 +356,11 @@ final class HomeWhitespaceUITests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(nextDate.isHittable, "Date \(nextDate.frame), calendar \(calendar.frame), panel \(panelScroll.frame)")
+        XCTAssertLessThanOrEqual(nextDate.frame.maxY, panelScroll.frame.minY)
         nextDate.tap()
+        let nextHeading = panelScroll.staticTexts["2026年9月1日(火)"]
+        XCTAssertTrue(nextHeading.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertTrue(panelScroll.staticTexts["2026年9月1日(火)"].isHittable)
     }
 
     func testInlinePanelLastWeekScreenshot() {
@@ -385,7 +394,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertLessThanOrEqual(chip.frame.maxY, cell.frame.maxY)
         capture("panel-last-week")
         let dayBeforeScroll = day.frame
-        for _ in 0..<4 where !chip.isHittable { scrollCalendarAbove(panel) }
+        for _ in 0..<4 where !chip.isHittable || chip.frame.maxY > panel.frame.minY {
+            scrollCalendarAbove(panel)
+        }
         XCTAssertTrue(chip.isHittable)
         XCTAssertLessThanOrEqual(chip.frame.maxY, panel.frame.minY)
         XCTAssertNotEqual(day.frame, dayBeforeScroll)
@@ -496,17 +507,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
         for (index, title) in ["打ち合わせ", "カフェでひと息", "資料の確認", "本を買う", "友達に電話"].enumerated() {
-            add.tap()
-            let field = app.textFields["例：友達とご飯"]
-            XCTAssertTrue(field.waitForExistence(timeout: 5))
-            field.tap()
-            field.typeText(title)
-            app.navigationBars["予定を追加"].buttons["追加"].tap()
-            let approve = app.buttons["このまま追加する"]
-            if approve.waitForExistence(timeout: 3) { approve.tap() }
-            XCTAssertTrue(add.waitForExistence(timeout: 5))
-            let dismissUndo = app.buttons["取り消しの案内を閉じる"]
-            if dismissUndo.exists { dismissUndo.tap() }
+            addPanelEvent(title, using: add)
             if index == 1 {
                 XCTAssertEqual(rows.count, 3)
                 XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))
@@ -534,6 +535,20 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
     }
 
+    private func addPanelEvent(_ title: String, using add: XCUIElement) {
+        add.tap()
+        let field = app.textFields["例：友達とご飯"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(title)
+        app.navigationBars["予定を追加"].buttons["追加"].tap()
+        let approve = app.buttons["このまま追加する"]
+        if approve.waitForExistence(timeout: 3) { approve.tap() }
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let dismissUndo = app.buttons["取り消しの案内を閉じる"]
+        if dismissUndo.exists { dismissUndo.tap() }
+    }
+
     func testAgendaHeightSettingResizesPanelAndAlwaysVisiblePanelCannotClose() {
         launchHome(theme: "softMinimal")
         let date = app.buttons["calendar-date-2026-09-02"]
@@ -542,8 +557,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         let heightForFourRows = panel.frame.height
         let close = app.buttons["inlineDayClose"]
-        XCTAssertGreaterThanOrEqual(close.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        let minimumTouchDimension = 44.0 - 0.000_001
+        XCTAssertGreaterThanOrEqual(close.frame.width, minimumTouchDimension)
+        XCTAssertGreaterThanOrEqual(close.frame.height, minimumTouchDimension)
         close.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
 

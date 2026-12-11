@@ -20,9 +20,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  validation:
+    name: Validate (${{ matrix.shard }})
     runs-on: macos-26
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ github.event_name == 'workflow_dispatch' && inputs.run_ui_tests == false && fromJSON('["unit"]') || fromJSON('["unit", "home", "style", "flows"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +47,7 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
-      - name: Resolve an available iPhone Simulator
+      - name: Resolve an available iPhone Air Simulator
         run: |
           SIMULATOR_UDID=$(python3 - <<'PY'
           import json
@@ -54,59 +59,53 @@ jobs:
           candidates = []
           for runtime, devices in data.get("devices", {}).items():
               for device in devices:
-                  if device.get("isAvailable") and device.get("name", "").startswith("iPhone"):
-                      candidates.append((runtime, device["name"], device["udid"]))
+                  if device.get("isAvailable") and device.get("name") == "iPhone Air":
+                      version = tuple(map(int, runtime.rsplit(".iOS-", 1)[-1].split("-")))
+                      candidates.append((version, device["udid"]))
           if not candidates:
-              raise SystemExit("No available iPhone Simulator found")
-          runtime, name, udid = sorted(candidates)[-1]
+              raise SystemExit("No available iPhone Air Simulator found")
+          _, udid = max(candidates)
           print(udid)
           PY
           )
           echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
           echo "Using simulator $SIMULATOR_UDID"
 
-      - name: Build application
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project Mira.xcodeproj \
-            -scheme Mira \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            CODE_SIGNING_ALLOWED=NO \
-            build | tee build.log
-
       - name: Run unit tests
+        if: matrix.shard == 'unit'
         run: |
           set -o pipefail
           xcodebuild \
             -project Mira.xcodeproj \
             -scheme Mira \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID,arch=arm64" \
             -only-testing:MiraTests \
             CODE_SIGNING_ALLOWED=NO \
             test | tee unit-tests.log
 
-      - name: Run Grill-Me, self-time and style UI tests
-        if: github.event_name != 'workflow_dispatch' || inputs.run_ui_tests != false
+      - name: Run UI tests
+        if: matrix.shard != 'unit'
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           set -o pipefail
+          case "$SHARD" in
+            home) suites=(HomeWhitespaceUITests CatErrorStampUITests CalendarTentativeUITests InvitationCaptureUITests) ;;
+            style) suites=(MiraStyleUITests CalendarEventEditingUITests OneLineCatSkinUITests) ;;
+            flows) suites=(GrillMeFlowUITests FriendShareLevelUITests PeekingCatCardUITests SelfTimeChatUITests) ;;
+            *) echo "Unknown UI test shard: $SHARD" >&2; exit 1 ;;
+          esac
+          selectors=()
+          for suite in "${suites[@]}"; do
+            selectors+=("-only-testing:MiraUITests/$suite")
+          done
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl privacy "$SIMULATOR_UDID" grant calendar jp.mugi.mira
           xcodebuild \
             -project Mira.xcodeproj \
             -scheme Mira \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -only-testing:MiraUITests/GrillMeFlowUITests \
-            -only-testing:MiraUITests/InvitationCaptureUITests \
-            -only-testing:MiraUITests/SelfTimeChatUITests \
-            -only-testing:MiraUITests/FriendShareLevelUITests \
-            -only-testing:MiraUITests/MiraStyleUITests \
-            -only-testing:MiraUITests/OneLineCatSkinUITests \
-            -only-testing:MiraUITests/CatErrorStampUITests \
-            -only-testing:MiraUITests/HomeWhitespaceUITests \
-            -only-testing:MiraUITests/CalendarEventEditingUITests \
-            -only-testing:MiraUITests/CalendarTentativeUITests \
-            -only-testing:MiraUITests/PeekingCatCardUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID,arch=arm64" \
+            "${selectors[@]}" \
             CODE_SIGNING_ALLOWED=NO \
             test | tee ui-tests.log
 
@@ -114,10 +113,21 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mira-validation-logs
+          name: mira-validation-logs-${{ matrix.shard }}
           path: |
-            build.log
             unit-tests.log
             ui-tests.log
             /tmp/mira-field-review/*.png
           if-no-files-found: ignore
+
+  build-and-test:
+    runs-on: ubuntu-latest
+    needs: validation
+    if: always()
+    steps:
+      - name: Require all validation shards to pass
+        env:
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+        run: |
+          echo "Validation result: $VALIDATION_RESULT"
+          test "$VALIDATION_RESULT" = success
