@@ -7,7 +7,8 @@ import Security
 // provider credential ever ships with or is entered into the app.
 final class GeminiSettingsStore: @unchecked Sendable {
     static let shared = GeminiSettingsStore()
-    static let defaultModel = "gemini-3.8-flash"
+    static let defaultModel = "gemini-4-neon"
+    private static let legacyDefaultModels: Set<String> = ["gemini-3.8-flash"]
 
     private let defaults: UserDefaults
     private let service = "jp.mugi.mira.gemini"
@@ -18,13 +19,17 @@ final class GeminiSettingsStore: @unchecked Sendable {
 
     var model: String {
         let stored = defaults.string(forKey: modelKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return stored.isEmpty ? Self.defaultModel : stored
+        if stored.isEmpty || Self.legacyDefaultModels.contains(stored) {
+            return Self.defaultModel
+        }
+        return stored
     }
 
     var hasKey: Bool { apiKey() != nil }
 
     func setModel(_ value: String) {
-        defaults.set(value.trimmingCharacters(in: .whitespacesAndNewlines), forKey: modelKey)
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.set(trimmed == Self.defaultModel ? "" : trimmed, forKey: modelKey)
     }
 
     func apiKey() -> String? {

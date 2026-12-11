@@ -27,7 +27,7 @@ The app shows a person's user id under Settings → アカウント after they s
 | `GEMINI_API_KEY` | yes | From Secret Manager |
 | `SESSION_SECRET` | yes | ≥ 32 random bytes, from Secret Manager |
 | `ACCOUNTS` | no | JSON above |
-| `GEMINI_MODEL` | no | Default `gemini-3.8-flash` |
+| `GEMINI_MODEL` | no | Default `gemini-4-neon` |
 | `APPLE_BUNDLE_ID` | no | Default `jp.mugi.mira` |
 | `DAILY_IMPORT_LIMIT` | no | Images per account per day, default 40 |
 
