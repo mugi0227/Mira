@@ -359,6 +359,11 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(event.exists)
         XCTAssertLessThan(work.frame.maxY, event.frame.minY)
         XCTAssertFalse(element("inlineDayEmpty").exists)
+        let ring = element("whitespace-2026-09-30")
+        XCTAssertGreaterThan(ring.frame.width, 18)
+        XCTAssertEqual(ring.frame.midX, day.frame.midX, accuracy: 1)
+        XCTAssertEqual(ring.frame.midY, day.frame.midY, accuracy: 1)
+        assertRingClearsCellEdges("2026-09-30")
         capture("panel-last-week")
         let dayBeforeScroll = day.frame
         for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }

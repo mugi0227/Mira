@@ -235,6 +235,8 @@ struct MonthCalendarGrid: View {
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
         let highlight = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        let dateFontSize: CGFloat = fitsAvailableHeight ? 11 : Metrics.dateFontSize
+        let ringDiameter: CGFloat = fitsAvailableHeight ? 21 : 32
 
         VStack(alignment: .leading, spacing: 2) {
             if showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
@@ -252,7 +254,7 @@ struct MonthCalendarGrid: View {
                     Spacer(minLength: 0)
                     Text("\(calendar.component(.day, from: date))")
                         .font(.system(
-                            size: Metrics.dateFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
+                            size: dateFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
                             weight: displayOptions?.textWeight.fontWeight ?? (isSelected || isToday ? .semibold : .regular),
                             design: .rounded
                         ).monospacedDigit())
@@ -274,8 +276,8 @@ struct MonthCalendarGrid: View {
             .overlay {
                 if let whitespace, let meterTime {
                     let fraction = whitespace.fraction(for: whitespaceMeterDirection)
-                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette)
-                        .frame(width: fitsAvailableHeight ? 18 : 32, height: fitsAvailableHeight ? 18 : 32)
+                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette, isCompact: fitsAvailableHeight)
+                        .frame(width: ringDiameter, height: ringDiameter)
                         .opacity(isInDisplayedMonth ? 1 : 0.3)
                         .allowsHitTesting(false)
                         .accessibilityElement(children: .ignore)
@@ -470,13 +472,16 @@ struct WhitespaceRing: View {
     let fraction: Double
     let direction: WhitespaceMeterDirection
     let palette: MiraThemePalette
+    var isCompact = false
 
     var body: some View {
         let arc = Self.activeArc(fraction: fraction, direction: direction)
+        let lineWidth: CGFloat = isCompact ? 1.5 : 2.5
+        let circle = Circle().inset(by: isCompact ? lineWidth / 2 : 0)
         ZStack {
-            Circle().stroke(palette.accent.opacity(0.12), lineWidth: 2.5)
-            Circle().trim(from: arc.lowerBound, to: arc.upperBound)
-                .stroke(palette.accent.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            circle.stroke(palette.accent.opacity(0.12), lineWidth: lineWidth)
+            circle.trim(from: arc.lowerBound, to: arc.upperBound)
+                .stroke(palette.accent.opacity(0.75), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }
