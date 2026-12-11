@@ -110,7 +110,7 @@ struct SchedulerEngine: Sendable {
         let duration = margin.endDate.timeIntervalSince(margin.startDate)
         guard duration.isFinite, duration > 0, limit > 0,
               let days = calendar.range(of: .day, in: .month, for: key.firstDay) else { return [] }
-        let occupied = (events + otherMargins.filter { $0.id != margin.id }).filter { $0.kind != .confirmed || $0.countsAgainstWhitespace }.map(\.occupiedInterval)
+        let occupied = (events + otherMargins.filter { $0.id != margin.id }).filter { $0.kind == .margin || $0.countsAgainstWhitespace }.map(\.occupiedInterval)
         let candidates = days.flatMap { day -> [DateInterval] in
             guard let date = calendar.date(byAdding: .day, value: day - 1, to: key.firstDay) else { return [] }
             let preferred = interval(for: kind, on: date, durationHours: 1).start

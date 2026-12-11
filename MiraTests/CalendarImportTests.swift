@@ -276,6 +276,20 @@ final class CalendarImportCommitTests: XCTestCase {
         XCTAssertEqual(birthday.occupiesTime, false)
         XCTAssertFalse(birthday.countsAgainstWhitespace)
         XCTAssertEqual(birthday.colorTag, .white)
+
+        let scheduler = SchedulerEngine()
+        let relocation = scheduler.relocationCandidates(
+            for: rest,
+            month: TestFixtures.date(day: 1, hour: 0),
+            events: [birthday],
+            otherMargins: [rest],
+            baseRules: [],
+            limit: 31
+        )
+        XCTAssertTrue(
+            relocation.contains(where: { Calendar.mira.isDate($0, inSameDayAs: birthday.startDate) }),
+            "imported birthday must not block margin relocation candidates"
+        )
     }
 
     func testImportAddsOnlySelectedPlansAndUndoesAsOne() async throws {
