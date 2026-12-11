@@ -36,7 +36,12 @@ struct LegacyImportView: View {
                         .accessibilityLabel("Geminiの設定")
                 }
             }
-            .onAppear { hasKey = store.canReadCalendarImages }
+            .onAppear {
+                hasKey = store.canReadCalendarImages
+                #if DEBUG
+                loadUITestReviewFixtureIfNeeded()
+                #endif
+            }
             .sheet(isPresented: $showGeminiSettings, onDismiss: { hasKey = store.canReadCalendarImages }) {
                 GeminiSettingsSheet(palette: palette)
             }
@@ -68,7 +73,7 @@ struct LegacyImportView: View {
                     Text("前のカレンダーの予定を、写真から引っ越し")
                         .font(.title3.bold())
                         .foregroundStyle(palette.primaryText)
-                    Text("カレンダー画面のスクショや、PC画面を撮った写真を選ぶと、Miraが予定を読み取ります。追加する前に、ひとつずつ確認できます。")
+                    Text("カレンダー画面のスクショや、PC画面を撮った写真を選ぶと、Miraが予定・メモ・余白を自動で仕分けて読み取ります。追加する前に、ひとつずつ確認・変更できます。")
                         .font(.subheadline)
                         .foregroundStyle(palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -193,7 +198,9 @@ struct LegacyImportView: View {
         }
         let colored = found.sorted { $0.start < $1.start }.map { candidate -> ImportCandidate in
             var value = candidate
-            value.colorTag = store.suggestedColor(forTitle: candidate.title) ?? store.colorProfile.fallbackColor
+            if value.kind.calendarItemKind != .margin {
+                value.colorTag = store.suggestedColor(forTitle: candidate.title) ?? store.colorProfile.fallbackColor
+            }
             return value
         }
         candidates = ImportCandidateBuilder.markDuplicates(colored, existing: store.items)
@@ -204,18 +211,18 @@ struct LegacyImportView: View {
     // MARK: - Review
 
     private var review: some View {
-        VStack(spacing: 0) {
-            List {
-                if !failures.isEmpty {
-                    Section {
-                        ForEach(failures, id: \.self) { failure in
-                            Label(failure, systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(palette.warning)
-                        }
+        List {
+            if !failures.isEmpty {
+                Section {
+                    ForEach(failures, id: \.self) { failure in
+                        Label(failure, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(palette.warning)
                     }
                 }
-                Section {
+            }
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("\(selectedCount)件を追加 / 全\(candidates.count)件")
                             .font(.subheadline.weight(.semibold))
@@ -223,35 +230,48 @@ struct LegacyImportView: View {
                         Button(allSelected ? "全部外す" : "全部選ぶ") { toggleAll() }
                             .font(.subheadline)
                     }
-                } footer: {
-                    Text("すでにある予定と同じものは最初から外してあります。色は予定名から自動で付けました。")
+                    if !kindBreakdownText.isEmpty {
+                        Text(kindBreakdownText)
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryText)
+                    }
                 }
-                ForEach(groupedDays, id: \.self) { day in
-                    Section(day.japaneseShortDate) {
-                        ForEach($candidates) { $candidate in
-                            if Calendar.mira.isDate(candidate.start, inSameDayAs: day) {
-                                ImportCandidateRow(candidate: $candidate, palette: palette)
-                            }
+            } footer: {
+                Text("すでにある予定と同じものは最初から外してあります。種別（予定・メモ・余白）や色は各行から変えられます。")
+            }
+            ForEach(groupedDays, id: \.self) { day in
+                Section(day.japaneseShortDate) {
+                    ForEach($candidates) { $candidate in
+                        if Calendar.mira.isDate(candidate.start, inSameDayAs: day) {
+                            ImportCandidateRow(candidate: $candidate, palette: palette)
                         }
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-
-            Button {
-                let added = store.importCandidates(candidates)
-                phase = .finished(count: added)
-            } label: {
-                Text("\(selectedCount)件をカレンダーに追加")
-                    .font(.headline)
-                    .foregroundStyle(palette.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(selectedCount > 0 ? palette.accent : palette.secondaryText.opacity(0.4), in: RoundedRectangle(cornerRadius: MiraRadius.medium))
+        }
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Button {
+                    let added = store.importCandidates(candidates)
+                    phase = .finished(count: added)
+                } label: {
+                    Text("\(selectedCount)件をカレンダーに追加")
+                        .font(.headline)
+                        .foregroundStyle(palette.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(
+                            selectedCount > 0 ? palette.accent : palette.secondaryText.opacity(0.4),
+                            in: RoundedRectangle(cornerRadius: MiraRadius.medium)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: MiraRadius.medium))
+                }
+                .buttonStyle(.plain)
+                .disabled(selectedCount == 0)
+                .accessibilityIdentifier("importCommit")
             }
-            .disabled(selectedCount == 0)
             .padding(MiraSpacing.md)
             .background(.bar)
-            .accessibilityIdentifier("importCommit")
         }
     }
 
@@ -267,10 +287,51 @@ struct LegacyImportView: View {
     private var selectedCount: Int { candidates.filter(\.isSelected).count }
     private var allSelected: Bool { !candidates.isEmpty && candidates.allSatisfy(\.isSelected) }
 
+    private var kindBreakdownText: String {
+        let selected = candidates.filter(\.isSelected)
+        guard !selected.isEmpty else { return "" }
+        let eventCount = selected.filter { $0.kind == .event }.count
+        let memoCount = selected.filter { $0.kind == .memo }.count
+        let marginCount = selected.filter { if case .margin = $0.kind { true } else { false } }.count
+        let birthdayCount = selected.filter { $0.kind == .birthday }.count
+        var parts: [String] = []
+        if eventCount > 0 { parts.append("予定 \(eventCount)") }
+        if memoCount > 0 { parts.append("メモ \(memoCount)") }
+        if marginCount > 0 { parts.append("余白 \(marginCount)") }
+        if birthdayCount > 0 { parts.append("誕生日 \(birthdayCount)") }
+        return parts.joined(separator: "・")
+    }
+
     private func toggleAll() {
         let target = !allSelected
         for index in candidates.indices { candidates[index].isSelected = target }
     }
+
+    #if DEBUG
+    private func loadUITestReviewFixtureIfNeeded() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-ui-testing"),
+              arguments.contains("-ui-import-review"),
+              phase == .choose,
+              candidates.isEmpty else { return }
+        let page = ExtractedCalendarPage(events: [
+            .init(title: "歯医者", date: "2026-09-10", startTime: "14:00", endTime: "15:00", allDay: false, kind: "event", confidence: 0.95),
+            .init(title: "新刊発売日", date: "2026-09-10", allDay: true, kind: "memo", confidence: 0.92),
+            .init(title: "何もしない・休息", date: "2026-09-11", allDay: true, kind: "margin", marginKind: "rest", confidence: 0.90),
+            .init(title: "母の誕生日", date: "2026-09-11", allDay: true, kind: "birthday", confidence: 0.95),
+            .init(title: "有馬記念", date: "2026-09-12", startTime: "15:40", allDay: false, kind: "memo", confidence: 0.50)
+        ])
+        let built = ImportCandidateBuilder.candidates(from: page, sourceIndex: 0).map { candidate -> ImportCandidate in
+            var value = candidate
+            if value.kind.calendarItemKind != .margin {
+                value.colorTag = store.suggestedColor(forTitle: candidate.title) ?? store.colorProfile.fallbackColor
+            }
+            return value
+        }
+        candidates = ImportCandidateBuilder.markDuplicates(built, existing: store.items)
+        phase = .review
+    }
+    #endif
 
     // MARK: - Finished
 
@@ -318,13 +379,17 @@ private struct ImportCandidateRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(candidate.isSelected ? "追加する" : "追加しない")
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 5) {
                 TextField("予定名", text: $candidate.title)
                     .font(.subheadline.weight(.semibold))
                 Text(timeText)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(palette.secondaryText)
                 HStack(spacing: 6) {
+                    kindMenu
+                    if candidate.kind == .event && candidate.isImportantTime {
+                        badge("大切な時間", palette.important)
+                    }
                     if let duplicate = candidate.duplicateOf {
                         badge("登録済み：\(duplicate)", palette.secondaryText)
                     }
@@ -336,21 +401,115 @@ private struct ImportCandidateRow: View {
 
             Spacer(minLength: 0)
 
-            Menu {
-                ForEach(EventColorTag.allCases) { tag in
-                    Button(store.label(for: tag).map { "\($0)（\(tag.title)）" } ?? tag.title) { candidate.colorTag = tag }
+            if candidate.kind.calendarItemKind != .margin {
+                Menu {
+                    ForEach(EventColorTag.allCases) { tag in
+                        Button(store.label(for: tag).map { "\($0)（\(tag.title)）" } ?? tag.title) { candidate.colorTag = tag }
+                    }
+                    Button("色なし") { candidate.colorTag = nil }
+                } label: {
+                    Circle()
+                        .fill(candidate.colorTag.map(palette.swatch(for:)) ?? palette.secondaryText.opacity(0.2))
+                        .overlay { Circle().strokeBorder(palette.primaryText.opacity(0.2), lineWidth: 1) }
+                        .frame(width: 26, height: 26)
+                        .frame(width: 44, height: 44)
                 }
-                Button("色なし") { candidate.colorTag = nil }
-            } label: {
-                Circle()
-                    .fill(candidate.colorTag.map(palette.swatch(for:)) ?? palette.secondaryText.opacity(0.2))
-                    .overlay { Circle().strokeBorder(palette.primaryText.opacity(0.2), lineWidth: 1) }
+                .accessibilityLabel("色：\(candidate.colorTag.map(store.displayName(for:)) ?? "なし")")
+            } else {
+                Image(systemName: candidate.kind.symbolName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.success)
                     .frame(width: 26, height: 26)
+                    .background(palette.success.opacity(0.14), in: Circle())
                     .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
             }
-            .accessibilityLabel("色：\(candidate.colorTag.map(store.displayName(for:)) ?? "なし")")
         }
         .opacity(candidate.isSelected ? 1 : 0.55)
+    }
+
+    private var kindMenu: some View {
+        Menu {
+            Button {
+                applyKind(.event)
+            } label: {
+                Label("予定（時間を使う）", systemImage: "calendar")
+            }
+            Button {
+                applyKind(.memo)
+            } label: {
+                Label("メモ（時間を取らない）", systemImage: "note.text")
+            }
+            Menu {
+                ForEach(MarginKind.userSelectableCases) { marginKind in
+                    Button {
+                        applyKind(.margin(marginKind))
+                    } label: {
+                        Label(marginKind.title, systemImage: marginKind.symbolName)
+                    }
+                }
+            } label: {
+                Label("余白", systemImage: "leaf.fill")
+            }
+            Button {
+                applyKind(.birthday)
+            } label: {
+                Label("誕生日", systemImage: "gift.fill")
+            }
+            if candidate.kind == .event {
+                Divider()
+                Button {
+                    candidate.isImportantTime.toggle()
+                } label: {
+                    Label(
+                        candidate.isImportantTime ? "大切な人との時間を外す" : "大切な人との時間にする",
+                        systemImage: candidate.isImportantTime ? "heart.slash" : "heart.fill"
+                    )
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: candidate.kind.symbolName)
+                Text(candidate.kind.title)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(kindColor)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(kindColor.opacity(0.13), in: Capsule())
+        }
+        .accessibilityLabel("種別：\(candidate.kind.title)")
+        .accessibilityIdentifier("importKind-\(candidate.title)")
+    }
+
+    private var kindColor: Color {
+        switch candidate.kind {
+        case .event: palette.accent
+        case .memo: palette.secondaryText
+        case .margin: palette.success
+        case .birthday: palette.important
+        }
+    }
+
+    private func applyKind(_ newKind: ImportCandidateKind) {
+        candidate.kind = newKind
+        if newKind != .event {
+            candidate.isImportantTime = false
+        }
+        if newKind == .birthday {
+            let start = Calendar.mira.startOfDay(for: candidate.start)
+            candidate.start = start
+            candidate.end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+            candidate.isAllDay = true
+        }
+        if newKind.calendarItemKind == .margin {
+            candidate.colorTag = nil
+        } else if candidate.colorTag == nil {
+            candidate.colorTag = store.suggestedColor(forTitle: candidate.title) ?? store.colorProfile.fallbackColor
+        }
     }
 
     private var timeText: String {

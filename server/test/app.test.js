@@ -86,7 +86,7 @@ describe('calendar import', () => {
     assert.equal(first.status, 200);
     assert.equal((await first.json()).events[0].title, '有馬記念');
     assert.equal(geminiCalls[0].init.headers['x-goog-api-key'], 'server-only-key');
-    assert.match(geminiCalls[0].url, /gemini-3\.8-flash:generateContent$/);
+    assert.match(geminiCalls[0].url, /gemini-4-neon:generateContent$/);
 
     await post('/v1/calendar-import', { imageBase64: 'abc' }, body.sessionToken);
     const third = await post('/v1/calendar-import', { imageBase64: 'abc' }, body.sessionToken);
@@ -124,6 +124,24 @@ describe('gemini request', () => {
     assert.deepEqual(body.generationConfig.responseSchema, RESPONSE_SCHEMA);
     assert.equal(body.contents[0].parts[1].inlineData.data, 'abc');
     assert.match(body.contents[0].parts[0].text, /2026-10-10/);
+  });
+
+  it('requests Mira calendar classification fields in prompt and schema', () => {
+    const body = requestBody({ imageBase64: 'abc', mimeType: 'image/jpeg', today: '2026-10-10' });
+    const itemSchema = body.generationConfig.responseSchema.properties.events.items;
+    assert.deepEqual(itemSchema.properties.kind.enum, ['event', 'memo', 'margin', 'birthday']);
+    assert.deepEqual(
+      itemSchema.properties.marginKind.enum,
+      ['rest', 'reading', 'personalProject', 'importantPeople', 'custom']
+    );
+    assert.equal(itemSchema.properties.isImportantTime.type, 'BOOLEAN');
+    assert.ok(itemSchema.required.includes('kind'));
+
+    const text = body.contents[0].parts[0].text;
+    assert.match(text, /"memo"/);
+    assert.match(text, /"margin"/);
+    assert.match(text, /"birthday"/);
+    assert.match(text, /marginKind/);
   });
 });
 

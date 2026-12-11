@@ -1,5 +1,48 @@
 import Foundation
 
+/// How an imported item maps onto Mira's calendar model.
+enum ImportCandidateKind: Hashable, Sendable {
+    case event
+    case memo
+    case margin(MarginKind)
+    case birthday
+
+    var title: String {
+        switch self {
+        case .event: "予定"
+        case .memo: "メモ"
+        case .margin(let kind): "余白・\(kind.canonicalKind.shortTitle)"
+        case .birthday: "誕生日"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .event: "calendar"
+        case .memo: "note.text"
+        case .margin(let kind): kind.canonicalKind.symbolName
+        case .birthday: "gift.fill"
+        }
+    }
+
+    var calendarItemKind: CalendarItemKind {
+        switch self {
+        case .event, .memo: .confirmed
+        case .margin: .margin
+        case .birthday: .birthday
+        }
+    }
+
+    var marginKind: MarginKind? {
+        if case .margin(let kind) = self { return kind.canonicalKind }
+        return nil
+    }
+
+    var occupiesTime: Bool {
+        self == .event
+    }
+}
+
 /// One plan read off a screenshot, waiting for the person to keep or drop it.
 struct ImportCandidate: Identifiable, Hashable, Sendable {
     var id = UUID()
@@ -7,6 +50,8 @@ struct ImportCandidate: Identifiable, Hashable, Sendable {
     var start: Date
     var end: Date
     var isAllDay: Bool
+    var kind: ImportCandidateKind = .event
+    var isImportantTime: Bool = false
     var colorTag: EventColorTag?
     var confidence: Double
     var sourceIndex: Int
@@ -28,6 +73,10 @@ struct ExtractedCalendarPage: Codable, Sendable {
         var startTime: String?
         var endTime: String?
         var allDay: Bool
+        var kind: String?
+        var occupiesTime: Bool?
+        var marginKind: String?
+        var isImportantTime: Bool?
         var confidence: Double?
     }
 
@@ -42,35 +91,71 @@ enum ImportCandidateBuilder {
             let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty, let date = day.date(from: event.date.trimmingCharacters(in: .whitespaces)) else { return nil }
             let lastDay = event.endDate.flatMap { day.date(from: $0.trimmingCharacters(in: .whitespaces)) }
+            let candidateKind = resolveKind(
+                rawKind: event.kind,
+                rawMarginKind: event.marginKind,
+                occupiesTime: event.occupiesTime
+            )
             let start: Date
             let end: Date
-            let startTime = event.startTime.flatMap(minutes(from:))
-            if !event.allDay, let startTime {
-                guard let value = time(startTime, on: date, calendar: calendar) else { return nil }
-                start = value
-                if let endTime = event.endTime.flatMap(minutes(from:)) {
-                    let endDay = lastDay ?? date
-                    let isOvernight = calendar.isDate(endDay, inSameDayAs: date) && endTime <= startTime
-                    let resolvedEndDay = isOvernight ? endDay.addingDays(1, calendar: calendar) : endDay
-                    guard let value = time(endTime, on: resolvedEndDay, calendar: calendar) else { return nil }
-                    end = value
-                } else {
-                    end = start.addingTimeInterval(3600)
-                }
-            } else {
+            let isAllDay: Bool
+            if candidateKind == .birthday {
                 start = calendar.startOfDay(for: date)
-                let finalDay = max(lastDay ?? date, date)
-                end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: finalDay)) ?? start.addingTimeInterval(86_400)
+                end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+                isAllDay = true
+            } else {
+                let startTime = event.startTime.flatMap(minutes(from:))
+                if !event.allDay, let startTime {
+                    guard let value = time(startTime, on: date, calendar: calendar) else { return nil }
+                    start = value
+                    if let endTime = event.endTime.flatMap(minutes(from:)) {
+                        let endDay = lastDay ?? date
+                        let isOvernight = calendar.isDate(endDay, inSameDayAs: date) && endTime <= startTime
+                        let resolvedEndDay = isOvernight ? endDay.addingDays(1, calendar: calendar) : endDay
+                        guard let value = time(endTime, on: resolvedEndDay, calendar: calendar) else { return nil }
+                        end = value
+                    } else {
+                        end = start.addingTimeInterval(3600)
+                    }
+                    isAllDay = false
+                } else {
+                    start = calendar.startOfDay(for: date)
+                    let finalDay = max(lastDay ?? date, date)
+                    end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: finalDay)) ?? start.addingTimeInterval(86_400)
+                    isAllDay = true
+                }
             }
             return ImportCandidate(
                 title: title,
                 start: start,
                 end: end,
-                isAllDay: event.allDay || startTime == nil,
+                isAllDay: isAllDay,
+                kind: candidateKind,
+                isImportantTime: candidateKind == .event && (event.isImportantTime == true),
                 colorTag: nil,
                 confidence: min(max(event.confidence ?? 0.8, 0), 1),
                 sourceIndex: sourceIndex
             )
+        }
+    }
+
+    private static func resolveKind(rawKind: String?, rawMarginKind: String?, occupiesTime: Bool?) -> ImportCandidateKind {
+        let normalizedKind = rawKind?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch normalizedKind {
+        case "memo":
+            return .memo
+        case "margin":
+            let parsed = rawMarginKind
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap(MarginKind.init(rawValue:))?
+                .canonicalKind
+            return .margin(parsed ?? .custom)
+        case "birthday":
+            return .birthday
+        case "event", nil, "":
+            return occupiesTime == false ? .memo : .event
+        default:
+            return occupiesTime == false ? .memo : .event
         }
     }
 

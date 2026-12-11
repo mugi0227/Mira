@@ -91,7 +91,71 @@ final class CalendarImportParsingTests: XCTestCase {
         let body = GeminiCalendarExtractor.body(image: Data([0xFF, 0xD8]), today: TestFixtures.date(day: 1))
         let config = body["generationConfig"] as? [String: Any]
         XCTAssertEqual(config?["responseMimeType"] as? String, "application/json")
-        XCTAssertNotNil(config?["responseSchema"])
+        let schema = config?["responseSchema"] as? [String: Any]
+        let properties = schema?["properties"] as? [String: Any]
+        let events = properties?["events"] as? [String: Any]
+        let items = events?["items"] as? [String: Any]
+        let itemProps = items?["properties"] as? [String: Any]
+        let kindProp = itemProps?["kind"] as? [String: Any]
+        let marginKindProp = itemProps?["marginKind"] as? [String: Any]
+        XCTAssertEqual(kindProp?["enum"] as? [String], ["event", "memo", "margin", "birthday"])
+        XCTAssertEqual(
+            marginKindProp?["enum"] as? [String],
+            ["rest", "reading", "personalProject", "importantPeople", "custom"]
+        )
+        XCTAssertNotNil(itemProps?["isImportantTime"])
+    }
+
+    func testGeminiClassificationParsesEventMemoMarginAndBirthday() throws {
+        let inner = """
+        {"events":[
+          {"title":"恋人とディナー","date":"2026-10-10","startTime":"19:00","endTime":"21:00","allDay":false,"kind":"event","isImportantTime":true,"confidence":0.95},
+          {"title":"チケット発売日","date":"2026-10-11","startTime":"10:00","allDay":false,"kind":"memo","isImportantTime":true,"confidence":0.92},
+          {"title":"読書タイム","date":"2026-10-12","startTime":"14:00","endTime":"16:00","allDay":false,"kind":"margin","marginKind":"reading","confidence":0.9},
+          {"title":"リフレッシュ","date":"2026-10-13","allDay":true,"kind":"margin","confidence":0.85},
+          {"title":"母の誕生日","date":"2026-10-14","startTime":"09:00","allDay":false,"kind":"birthday","confidence":0.98},
+          {"title":"ゴミ出し","date":"2026-10-15","allDay":true,"occupiesTime":false,"confidence":0.88}
+        ]}
+        """
+        let envelope: [String: Any] = ["candidates": [["content": ["parts": [["text": inner]]]]]]
+        let data = try JSONSerialization.data(withJSONObject: envelope)
+
+        let page = try GeminiCalendarExtractor.page(fromResponse: data)
+        let candidates = ImportCandidateBuilder.candidates(from: page, sourceIndex: 0)
+        XCTAssertEqual(candidates.count, 6)
+
+        XCTAssertEqual(candidates[0].kind, .event)
+        XCTAssertTrue(candidates[0].isImportantTime)
+
+        XCTAssertEqual(candidates[1].kind, .memo)
+        XCTAssertFalse(candidates[1].isImportantTime, "memos are never marked as important time")
+        XCTAssertFalse(candidates[1].isAllDay, "timed memos keep their display time")
+
+        XCTAssertEqual(candidates[2].kind, .margin(.reading))
+        XCTAssertFalse(candidates[2].isAllDay)
+
+        XCTAssertEqual(candidates[3].kind, .margin(.custom), "missing marginKind falls back to custom")
+        XCTAssertTrue(candidates[3].isAllDay)
+
+        XCTAssertEqual(candidates[4].kind, .birthday)
+        XCTAssertTrue(candidates[4].isAllDay, "birthdays are always normalized to all-day")
+
+        XCTAssertEqual(candidates[5].kind, .memo, "occupiesTime=false without kind falls back to memo")
+    }
+    func testDefaultModelIsGemini4NeonAndMigratesLegacyDefault() throws {
+        let suiteName = "jp.mugi.mira.test.gemini.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = GeminiSettingsStore(defaults: defaults)
+        XCTAssertEqual(GeminiSettingsStore.defaultModel, "gemini-4-neon")
+        XCTAssertEqual(store.model, "gemini-4-neon")
+
+        store.setModel("gemini-3.8-flash")
+        XCTAssertEqual(store.model, "gemini-4-neon", "legacy default upgrades automatically")
+
+        store.setModel("gemini-4-pro")
+        XCTAssertEqual(store.model, "gemini-4-pro", "explicit custom model is preserved")
     }
 }
 
@@ -114,6 +178,104 @@ final class CalendarImportCommitTests: XCTestCase {
         let saved = try XCTUnwrap(store.items.first)
         XCTAssertEqual(saved.occupiesTime, true)
         XCTAssertTrue(saved.countsAgainstWhitespace)
+    }
+
+    func testImportCommitsMemoMarginAndBirthdayWithMiraStructure() throws {
+        let schema = Schema([
+            AppSettingsEntity.self, CalendarItemEntity.self, MarginGoalEntity.self,
+            BaseRuleEntity.self, AdjustmentEntity.self, PendingInvitationEntity.self,
+            LoadRuleEntity.self, ImportantPersonEntity.self, ConversationCaseEntity.self,
+            RebalanceProposalEntity.self
+        ])
+        let container = try ModelContainer(for: schema,
+            configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
+        let store = MiraStore(container: container, classifier: RuleBasedSemanticClassifier(),
+            conversationInterpreter: RuleBasedConversationInterpreter(), draftStorage: DraftStorage())
+
+        let goal = MarginGoalSnapshot(
+            id: UUID(), year: 2026, month: 9, kind: .rest,
+            targetCount: 2, durationHours: 12, priority: 100, isEnabled: true
+        )
+        container.mainContext.insert(MarginGoalEntity(snapshot: goal))
+        try container.mainContext.save()
+        try store.refresh()
+
+        let candidates = [
+            ImportCandidate(
+                title: "恋人と夕食",
+                start: TestFixtures.date(day: 10, hour: 19),
+                end: TestFixtures.date(day: 10, hour: 21),
+                isAllDay: false,
+                kind: .event,
+                isImportantTime: true,
+                colorTag: .sky,
+                confidence: 0.95,
+                sourceIndex: 0
+            ),
+            ImportCandidate(
+                title: "新刊発売日",
+                start: TestFixtures.date(day: 11, hour: 0),
+                end: TestFixtures.date(day: 12, hour: 0),
+                isAllDay: true,
+                kind: .memo,
+                colorTag: .pink,
+                confidence: 0.9,
+                sourceIndex: 0
+            ),
+            ImportCandidate(
+                title: "何もしない日",
+                start: TestFixtures.date(day: 12, hour: 0),
+                end: TestFixtures.date(day: 13, hour: 0),
+                isAllDay: true,
+                kind: .margin(.rest),
+                colorTag: .yellowLight,
+                confidence: 0.9,
+                sourceIndex: 0
+            ),
+            ImportCandidate(
+                title: "母の誕生日",
+                start: TestFixtures.date(day: 13, hour: 9),
+                end: TestFixtures.date(day: 13, hour: 10),
+                isAllDay: false,
+                kind: .birthday,
+                colorTag: .white,
+                confidence: 0.95,
+                sourceIndex: 0
+            )
+        ]
+
+        XCTAssertEqual(store.importCandidates(candidates), 4)
+        let byTitle = Dictionary(uniqueKeysWithValues: store.items.map { ($0.title, $0) })
+
+        let dinner = try XCTUnwrap(byTitle["恋人と夕食"])
+        XCTAssertEqual(dinner.kind, .confirmed)
+        XCTAssertEqual(dinner.occupiesTime, true)
+        XCTAssertTrue(dinner.countsAgainstWhitespace)
+        XCTAssertTrue(dinner.isImportantTime)
+        XCTAssertEqual(dinner.colorTag, .sky)
+
+        let release = try XCTUnwrap(byTitle["新刊発売日"])
+        XCTAssertEqual(release.kind, .confirmed)
+        XCTAssertEqual(release.occupiesTime, false)
+        XCTAssertFalse(release.countsAgainstWhitespace)
+        XCTAssertEqual(release.loadClass, .light)
+        XCTAssertEqual(release.bufferBeforeMinutes, 0)
+        XCTAssertEqual(release.bufferAfterMinutes, 0)
+        XCTAssertEqual(release.colorTag, .pink)
+
+        let rest = try XCTUnwrap(byTitle["何もしない日"])
+        XCTAssertEqual(rest.kind, .margin)
+        XCTAssertEqual(rest.marginKind, .rest)
+        XCTAssertFalse(rest.countsAgainstWhitespace)
+        XCTAssertNil(rest.colorTag, "margin items use marginKind appearance instead of colorTag")
+        XCTAssertEqual(rest.sourceID, goal.id, "links to matching enabled monthly goal")
+
+        let birthday = try XCTUnwrap(byTitle["母の誕生日"])
+        XCTAssertEqual(birthday.kind, .birthday)
+        XCTAssertTrue(birthday.isAllDay)
+        XCTAssertEqual(birthday.occupiesTime, false)
+        XCTAssertFalse(birthday.countsAgainstWhitespace)
+        XCTAssertEqual(birthday.colorTag, .white)
     }
 
     func testImportAddsOnlySelectedPlansAndUndoesAsOne() async throws {
