@@ -348,14 +348,21 @@ final class HomeWhitespaceUITests: XCTestCase {
 
         let nextDate = app.buttons["calendar-date-2026-09-01"]
         let calendar = app.scrollViews["homeScroll"]
-        for _ in 0..<4 where !nextDate.isHittable || nextDate.frame.maxY > panelScroll.frame.minY {
-            let exposedHeight = panelScroll.frame.minY - calendar.frame.minY
-            let distance = max(20, nextDate.frame.maxY - panelScroll.frame.minY + 10)
-            let start = calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: exposedHeight * 0.85 / calendar.frame.height))
-            let end = start.withOffset(CGVector(dx: 0, dy: -min(distance, exposedHeight * 0.65)))
+        let navigationBar = app.navigationBars.firstMatch
+        for _ in 0..<4 {
+            let date = nextDate.frame
+            let top = navigationBar.frame.maxY
+            let bottom = panelScroll.frame.minY
+            if date.minY >= top && date.maxY <= bottom { break }
+            let middle = (top + bottom) / 2
+            let maximumDistance = (bottom - top) * 0.4
+            let distance = min(max(middle - date.midY, -maximumDistance), maximumDistance)
+            let start = calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: (middle - calendar.frame.minY) / calendar.frame.height))
+            let end = start.withOffset(CGVector(dx: 0, dy: distance))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(nextDate.isHittable, "Date \(nextDate.frame), calendar \(calendar.frame), panel \(panelScroll.frame)")
+        XCTAssertGreaterThanOrEqual(nextDate.frame.minY, navigationBar.frame.maxY)
         XCTAssertLessThanOrEqual(nextDate.frame.maxY, panelScroll.frame.minY)
         nextDate.tap()
         let nextHeading = panelScroll.staticTexts["2026年9月1日(火)"]
