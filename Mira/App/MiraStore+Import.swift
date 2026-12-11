@@ -88,7 +88,7 @@ extension MiraStore {
                         loadReason: "自分のために確保した余白",
                         bufferBeforeMinutes: 0,
                         bufferAfterMinutes: 0,
-                        isImportantTime: false,
+                        isImportantTime: canonical == .importantPeople,
                         sourceID: goalID,
                         colorTag: nil,
                         occupiesTime: nil

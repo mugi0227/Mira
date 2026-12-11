@@ -314,6 +314,11 @@ final class CalendarImportCommitTests: XCTestCase {
         )
         container.mainContext.insert(MarginGoalEntity(snapshot: saunaGoal))
         container.mainContext.insert(MarginGoalEntity(snapshot: cafeGoal))
+        let importantGoal = MarginGoalSnapshot(
+            id: UUID(), year: 2026, month: 9, kind: .importantPeople,
+            targetCount: 3, durationHours: 2, priority: 55, isEnabled: true
+        )
+        container.mainContext.insert(MarginGoalEntity(snapshot: importantGoal))
         try container.mainContext.save()
         try store.refresh()
 
@@ -328,12 +333,23 @@ final class CalendarImportCommitTests: XCTestCase {
                 end: TestFixtures.date(day: 13, hour: 16), isAllDay: false,
                 kind: .margin(.custom), colorTag: nil, confidence: 0.9, sourceIndex: 0
             ),
+            ImportCandidate(
+                title: "家族と過ごす時間", start: TestFixtures.date(day: 14, hour: 18),
+                end: TestFixtures.date(day: 14, hour: 20), isAllDay: false,
+                kind: .margin(.importantPeople), colorTag: nil, confidence: 0.9, sourceIndex: 0
+            ),
         ]
 
-        XCTAssertEqual(store.importCandidates(candidates), 2)
+        XCTAssertEqual(store.importCandidates(candidates), 3)
         let byTitle = Dictionary(uniqueKeysWithValues: store.items.map { ($0.title, $0) })
         XCTAssertEqual(byTitle["カフェでゆっくり"]?.sourceID, cafeGoal.id)
         XCTAssertNil(byTitle["散歩"]?.sourceID, "unmatched custom margin must not link to an unrelated custom goal")
+        let family = try XCTUnwrap(byTitle["家族と過ごす時間"])
+        XCTAssertEqual(family.kind, .margin)
+        XCTAssertEqual(family.marginKind, .importantPeople)
+        XCTAssertTrue(family.isImportantTime)
+        let monthInterval = MonthKey(year: 2026, month: 9).interval
+        XCTAssertEqual(importantGoal.achievedCount(in: monthInterval, items: store.items, calendar: .mira), 1)
     }
 
     func testImportAddsOnlySelectedPlansAndUndoesAsOne() async throws {
