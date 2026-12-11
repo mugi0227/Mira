@@ -238,7 +238,7 @@ struct MonthCalendarGrid: View {
         let dateFontSize: CGFloat = fitsAvailableHeight ? 11 : Metrics.dateFontSize
         let ringDiameter: CGFloat = fitsAvailableHeight ? 21 : 32
 
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Metrics.dateToAgendaSpacing) {
             if showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
                 Text(label)
                     .font(.system(size: 8))
@@ -285,6 +285,8 @@ struct MonthCalendarGrid: View {
                         .accessibilityIdentifier("whitespace-\(DateFormatter.mira("yyyy-MM-dd").string(from: date))")
                 }
             }
+            // Use the space before the chips without changing their layout.
+            .offset(y: privacyMode ? 0 : (fitsAvailableHeight ? Metrics.dateToAgendaSpacing : Metrics.dateRingOffset))
 
             VStack(spacing: 2) {
                 if showsHoliday, let holiday {
