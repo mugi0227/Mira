@@ -605,6 +605,28 @@ final class MiraStyleUITests: XCTestCase {
         capture("blue-white-colors")
     }
 
+    func testVividBlueColorSurvivesRelaunchOnSoftMinimal() {
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        launchHome()
+        openColorStyles()
+        let standardBlue = app.buttons["appColor-blue"]
+        let vividBlue = app.buttons["appColor-vividBlue"]
+        XCTAssertEqual(standardBlue.value as? String, "選択中")
+        XCTAssertTrue(vividBlue.waitForExistence(timeout: 5))
+        XCTAssertEqual(vividBlue.label, "ビビッドブルー")
+        vividBlue.tap()
+        XCTAssertEqual(vividBlue.value as? String, "選択中")
+        XCTAssertNotEqual(standardBlue.value as? String, "選択中")
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        launchHome()
+        capture("vivid-blue-home")
+        openColorStyles()
+        XCTAssertEqual(vividBlue.value as? String, "選択中")
+        capture("vivid-blue-settings")
+    }
+
     private func openColorStyles() {
         app.tabBars.buttons["設定"].tap()
         let colors = app.buttons["appColorSettings"].firstMatch

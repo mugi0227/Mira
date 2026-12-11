@@ -92,6 +92,21 @@ final class MiraStyleTests: XCTestCase {
         XCTAssertEqual(relaunched.colorStyle, .sage)
     }
 
+    func testVividBlueIsDistinctAndCodable() throws {
+        let style = AppColorStyle.vividBlue
+        XCTAssertTrue(AppColorStyle.allCases.contains(style))
+        let encoded = try JSONEncoder().encode(style)
+        XCTAssertEqual(String(decoding: encoded, as: UTF8.self), "\"vividBlue\"")
+        XCTAssertEqual(try JSONDecoder().decode(AppColorStyle.self, from: encoded), style)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let vivid = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
+            let standard = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .blue)
+            XCTAssertNotEqual(vivid.accent, standard.accent)
+            XCTAssertNotEqual(vivid.accentSoft, standard.accentSoft)
+        }
+    }
+
     func testMissingOrUnknownColorChoiceDefaultsToBlue() async throws {
         let store = makeStore(try makeContainer())
         await store.bootstrap()

@@ -31,6 +31,10 @@ struct MiraThemePalette {
             colors = (0xF2F7FC, 0xFFFFFF, 0x406B94, 0xE0EDF8)
         case (.blue, true):
             colors = (0x18232E, 0x243342, 0xAED4F3, 0x344B60)
+        case (.vividBlue, false):
+            colors = (0xF0F6FF, 0xFFFFFF, 0x256AC4, 0xDCEAFF)
+        case (.vividBlue, true):
+            colors = (0x121F34, 0x1B2D49, 0x79B6FF, 0x244773)
         case (.sage, false):
             colors = (0xF7F3EB, 0xFFFCF7, 0x5D6C53, 0xE4E8DA)
         case (.sage, true):
