@@ -1,7 +1,7 @@
 import XCTest
 
 final class CalendarTentativeUITests: XCTestCase {
-    func testMixedEntriesStayInsideCompressedDayCell() {
+    func testMixedEntriesStayInsideDayCellWithLandscapeAgendaOpen() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
@@ -16,16 +16,23 @@ final class CalendarTentativeUITests: XCTestCase {
             app.buttons["余白を置いて始める"].tap()
         }
 
-        app.buttons["calendar-date-2026-09-01"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["inlineDayPanel"].firstMatch.waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         let nextWeek = app.buttons["calendar-date-2026-09-09"]
-        let overflow = app.buttons["calendar-overflow-2026-09-02"]
-        capture("compressed-mixed-entries")
-        XCTAssertTrue(overflow.exists)
-        XCTAssertLessThanOrEqual(overflow.frame.maxY, nextWeek.frame.minY)
-        XCTAssertEqual(overflow.label, "ほか2件の予定を表示")
+        let secondDay = app.descendants(matching: .any)["calendar-day-2026-09-02"].firstMatch
+        let event = secondDay.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "仕事、")).firstMatch
+        let hold = secondDay.buttons["お茶会、仮押さえ候補"]
+        XCTAssertTrue(event.exists)
+        XCTAssertTrue(hold.exists)
+        let date = app.buttons["calendar-date-2026-09-01"]
+        let firstRowY = date.frame.minY
+        let nextRowY = nextWeek.frame.minY
+        date.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["inlineDayPanel"].firstMatch.waitForExistence(timeout: 5))
+        capture("landscape-mixed-entries")
+        XCTAssertLessThanOrEqual(event.frame.maxY, hold.frame.minY)
+        XCTAssertLessThanOrEqual(hold.frame.maxY, nextWeek.frame.minY)
+        XCTAssertEqual(nextWeek.frame.minY - date.frame.minY, nextRowY - firstRowY, accuracy: 1)
     }
 
     func testTentativeChipsAndOverduePromptAcrossCalendarSurfaces() {
@@ -79,12 +86,12 @@ final class CalendarTentativeUITests: XCTestCase {
         scrollAgenda(agenda, to: panelHold)
         panelHold.tap()
         XCTAssertTrue(app.navigationBars["日程調整"].waitForExistence(timeout: 5))
-        app.buttons["閉じる"].tap()
+        app.navigationBars["日程調整"].buttons["閉じる"].tap()
 
         scrollAgenda(agenda, to: panelInvitation)
         panelInvitation.tap()
         XCTAssertTrue(app.navigationBars["検討中の誘い"].waitForExistence(timeout: 5))
-        app.buttons["閉じる"].tap()
+        app.navigationBars["検討中の誘い"].buttons["閉じる"].tap()
 
         timeBar.tap()
         let timeline = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "9月1日")).firstMatch

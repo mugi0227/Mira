@@ -8,7 +8,7 @@ private struct AgendaScrollViewport: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let idealHeight = CGFloat(rowLimit) * (rowHeight + rowSpacing) - rowSpacing
-        let availableHeight = min(proposal.height ?? idealHeight, idealHeight)
+        let availableHeight = max(0, min(proposal.height ?? idealHeight, idealHeight))
         let rows = floor((availableHeight + rowSpacing) / (rowHeight + rowSpacing))
         let height = !alignsToWholeRows || rows < 1 ? availableHeight : rows * (rowHeight + rowSpacing) - rowSpacing
         return CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: height)
@@ -25,6 +25,7 @@ struct SelectedDayPanel: View {
     let items: [CalendarItemSnapshot]
     let palette: MiraThemePalette
     let onAdd: () -> Void
+    let onClose: (() -> Void)?
     let onOpenTimeline: () -> Void
     let onSelectItem: (CalendarItemSnapshot) -> Void
     let workIntervals: [DateInterval]
@@ -48,7 +49,7 @@ struct SelectedDayPanel: View {
             }
         }
         .foregroundStyle(palette.primaryText)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20)
@@ -73,15 +74,31 @@ struct SelectedDayPanel: View {
                 }
                 .accessibilityLabel("\(date.japaneseShortDate)に予定を追加")
                 .accessibilityIdentifier("inlineDayAdd")
+                if let onClose {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("閉じる")
+                    .accessibilityIdentifier("inlineDayClose")
+                }
             }
 
             InlineWorkDayRow(date: date, hours: workIntervals.map(workTime).joined(separator: "、"), palette: palette)
 
-            if scrollsAsOne && (!items.isEmpty || !tentatives.isEmpty) {
+            if items.isEmpty && tentatives.isEmpty {
+                if workIntervals.isEmpty {
+                    Text("予定なし。ゆっくり過ごせる一日です。")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.secondaryText)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("inlineDayEmpty")
+                }
+            } else if scrollsAsOne {
                 agendaRows
             } else {
                 agenda
-                    .frame(maxHeight: .infinity, alignment: .topLeading)
             }
 
             timeBar
@@ -90,43 +107,25 @@ struct SelectedDayPanel: View {
         .padding(.vertical, 10)
     }
 
-    @ViewBuilder
     private var agenda: some View {
-        if items.isEmpty && tentatives.isEmpty {
-            if workIntervals.isEmpty {
-                Text("予定なし。ゆっくり過ごせる一日です。")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.secondaryText)
-                    .padding(.vertical, 8)
-                    .accessibilityIdentifier("inlineDayEmpty")
-            } else {
-                Color.clear.accessibilityHidden(true)
-            }
-        } else {
-            let limit = displayOptions.agendaHeight
-            ViewThatFits(in: .vertical) {
-                agendaRows
-                    .fixedSize(horizontal: false, vertical: true)
-                AgendaScrollViewport(
-                    rowHeight: minimumRowHeight,
-                    rowSpacing: rowSpacing,
-                    rowLimit: limit,
-                    alignsToWholeRows: tentatives.isEmpty
-                ) {
-                    GeometryReader { viewport in
-                        ScrollView {
-                            agendaRows
-                        }
-                        .contentMargins(.bottom, tentatives.isEmpty ? max(0, viewport.size.height - lastRowHeight) : 0, for: .scrollContent)
-                        .scrollTargetBehavior(.viewAligned)
-                        .clipped()
-                        .accessibilityIdentifier("selectedDayEventScroll")
-                    }
+        AgendaScrollViewport(
+            rowHeight: minimumRowHeight,
+            rowSpacing: rowSpacing,
+            rowLimit: displayOptions.agendaHeight,
+            alignsToWholeRows: tentatives.isEmpty
+        ) {
+            GeometryReader { viewport in
+                ScrollView {
+                    agendaRows
                 }
+                .contentMargins(.bottom, tentatives.isEmpty && items.count > displayOptions.agendaHeight
+                    ? max(0, viewport.size.height - lastRowHeight) : 0, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .clipped()
+                .accessibilityIdentifier("selectedDayEventScroll")
             }
-            .frame(maxHeight: items.count > limit ? CGFloat(limit) * (minimumRowHeight + rowSpacing) - rowSpacing : nil)
-            .id(Calendar.mira.startOfDay(for: date))
         }
+        .id(Calendar.mira.startOfDay(for: date))
     }
 
     @ViewBuilder
