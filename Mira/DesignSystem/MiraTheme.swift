@@ -75,6 +75,7 @@ struct MiraThemePalette {
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
     var calendarTodayFill: Color { colorStyle == .vividBlue ? accent : accentSoft }
     var calendarTodayForeground: Color? { colorStyle == .vividBlue ? onAccent : nil }
+    var calendarTodayHolidayForeground: Color { Color(hex: isDark ? 0x561B39 : 0xFFD0DE) }
     var calendarSelectionFill: Color { colorStyle == .vividBlue ? accentSoft : .clear }
     var homeFooterGradient: LinearGradient? {
         guard colorStyle == .vividBlue else { return nil }

@@ -354,7 +354,7 @@ struct MonthCalendarGrid: View {
                             weight: displayOptions?.textWeight.fontWeight ?? (isSelected || isToday ? .semibold : .regular),
                             design: .rounded
                         ).monospacedDigit())
-                        .foregroundStyle(todayForeground ?? dateForeground(
+                        .foregroundStyle(dateForeground(
                             for: date,
                             workDay: workDay,
                             isHoliday: holiday != nil
@@ -555,6 +555,9 @@ struct MonthCalendarGrid: View {
 
     func dateForeground(for date: Date, workDay: Bool?, isHoliday: Bool) -> Color {
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
+        if isToday && !privacyMode, let foreground = palette.calendarTodayForeground {
+            return isHoliday || workDay == false ? palette.calendarTodayHolidayForeground : foreground
+        }
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         if !isInDisplayedMonth && !isToday { return palette.secondaryText.opacity(0.48) }
         if let workDay { return Self.personalDateForeground(workDay: workDay, isHoliday: isHoliday, palette: palette) }

@@ -157,6 +157,22 @@ final class MiraStyleTests: XCTestCase {
         }
     }
 
+    func testVividBlueTodayKeepsOffDaysAndHolidaysDistinct() throws {
+        let today = try XCTUnwrap(Calendar.mira.date(from: DateComponents(year: 2026, month: 9, day: 1)))
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .vividBlue)
+            let grid = MonthCalendarGrid(month: today, selectedDate: .constant(today), items: [], palette: palette,
+                                         displayOptions: CalendarDisplayOptions(), referenceDate: today)
+            let workDay = grid.dateForeground(for: today, workDay: true, isHoliday: false)
+            let offDay = grid.dateForeground(for: today, workDay: false, isHoliday: false)
+            let holiday = grid.dateForeground(for: today, workDay: true, isHoliday: true)
+            XCTAssertEqual(workDay, palette.onAccent)
+            XCTAssertEqual(offDay, holiday)
+            XCTAssertNotEqual(offDay, workDay)
+            XCTAssertGreaterThanOrEqual(contrast(offDay, palette.calendarTodayFill), 4.5)
+        }
+    }
+
     func testTodayTintOnlyAppliesToUnfilledTimedLabels() throws {
         let palette = MiraThemePalette(kind: .softMinimal, colorScheme: .light, colorStyle: .vividBlue)
         let tint = try XCTUnwrap(palette.calendarTodayForeground)
