@@ -73,10 +73,6 @@ struct MiraThemePalette {
     var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
     var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
-    var calendarTodayFill: Color { colorStyle == .vividBlue ? accent : accentSoft }
-    var calendarTodayForeground: Color? { colorStyle == .vividBlue ? onAccent : nil }
-    var calendarTodayHolidayForeground: Color { Color(hex: isDark ? 0x561B39 : 0xFFD0DE) }
-    var calendarSelectionFill: Color { colorStyle == .vividBlue ? accentSoft : .clear }
     var homeFooterGradient: LinearGradient? {
         guard colorStyle == .vividBlue else { return nil }
         let top = 1 - MiraLayout.Home.footerFraction

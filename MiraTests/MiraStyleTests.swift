@@ -137,22 +137,11 @@ final class MiraStyleTests: XCTestCase {
         XCTAssertEqual(standard.calendarRingStroke, standard.accent.opacity(0.75))
     }
 
-    func testVividBlueUsesContrastingTodayAndSelectionColors() throws {
+    func testOnlyVividBlueHasAHomeFooter() {
         for scheme in [ColorScheme.light, .dark] {
             for style in AppColorStyle.allCases {
                 let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
-                if style == .vividBlue {
-                    XCTAssertEqual(palette.calendarTodayFill, palette.accent)
-                    XCTAssertGreaterThanOrEqual(contrast(try XCTUnwrap(palette.calendarTodayForeground), palette.calendarTodayFill), 4.5)
-                    XCTAssertEqual(palette.calendarSelectionFill, palette.accentSoft)
-                    XCTAssertGreaterThanOrEqual(contrast(palette.accent, palette.calendarSelectionFill), 3)
-                    XCTAssertNotNil(palette.homeFooterGradient)
-                } else {
-                    XCTAssertEqual(palette.calendarTodayFill, palette.accentSoft)
-                    XCTAssertNil(palette.calendarTodayForeground)
-                    XCTAssertEqual(palette.calendarSelectionFill, .clear)
-                    XCTAssertNil(palette.homeFooterGradient)
-                }
+                XCTAssertEqual(palette.homeFooterGradient != nil, style == .vividBlue)
             }
         }
     }
@@ -166,32 +155,11 @@ final class MiraStyleTests: XCTestCase {
             let workDay = grid.dateForeground(for: today, workDay: true, isHoliday: false)
             let offDay = grid.dateForeground(for: today, workDay: false, isHoliday: false)
             let holiday = grid.dateForeground(for: today, workDay: true, isHoliday: true)
-            XCTAssertEqual(workDay, palette.onAccent)
+            XCTAssertEqual(workDay, palette.primaryText)
+            XCTAssertEqual(offDay, palette.critical.opacity(0.88))
             XCTAssertEqual(offDay, holiday)
             XCTAssertNotEqual(offDay, workDay)
-            XCTAssertGreaterThanOrEqual(contrast(offDay, palette.calendarTodayFill), 4.5)
-        }
-    }
-
-    func testSolidTodayKeepsTimedLabelColorsLegible() {
-        for scheme in [ColorScheme.light, .dark] {
-            let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .vividBlue)
-            var options = CalendarDisplayOptions()
-            options.distinguishesTimedEvents = true
-            let timed = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
-            let sky = CalendarLabelAppearance(options: options, palette: palette, tag: .sky, isTimed: true)
-            let allDay = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: false)
-            XCTAssertEqual(timed.background, .clear)
-            XCTAssertNotEqual(timed.foreground, sky.foreground)
-            for label in [timed, sky] {
-                let background = label.background(onSolidToday: true)
-                XCTAssertEqual(background, palette.elevatedSurface)
-                XCTAssertGreaterThanOrEqual(contrast(label.foreground, background), 4.5)
-            }
-            XCTAssertEqual(allDay.background(onSolidToday: true), allDay.background)
-            options.distinguishesTimedEvents = false
-            let filled = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
-            XCTAssertEqual(filled.background(onSolidToday: true), filled.background)
+            XCTAssertGreaterThanOrEqual(contrast(workDay, palette.accentSoft), 4.5)
         }
     }
 

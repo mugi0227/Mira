@@ -300,7 +300,6 @@ struct MonthCalendarGrid: View {
         let meterTime = whitespace.map { "\(whitespaceMeterDirection.timeLabel) \($0.durationText(for: whitespaceMeterDirection))" }
         let isSelected = (!privacyMode || friendLevel == .busyTimes) && openedDate.map { calendar.isDate(date, inSameDayAs: $0) } == true
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
-        let todayForeground = isToday && !privacyMode ? palette.calendarTodayForeground : nil
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         let workDay: Bool? = privacyMode ? nil : workDays.isWorkDay(date, rules: baseRules, calendar: calendar)
         let isWorkDay = workDay == true
@@ -337,7 +336,7 @@ struct MonthCalendarGrid: View {
             if showsRokuyo, let label = CalendarDisplayOptions.rokuyo(for: date) {
                 Text(label)
                     .font(.system(size: 8))
-                    .foregroundStyle(todayForeground ?? palette.secondaryText)
+                    .foregroundStyle(palette.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: 8, alignment: .trailing)
                     .frame(height: reservedLanes > 0 ? rokuyoHeight - Metrics.dateToAgendaSpacing : nil)
                     .padding(.trailing, 2)
@@ -372,7 +371,7 @@ struct MonthCalendarGrid: View {
             .overlay {
                 if let whitespace, let meterTime {
                     let fraction = whitespace.fraction(for: whitespaceMeterDirection)
-                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette, isCompact: fitsAvailableHeight, tint: todayForeground)
+                    WhitespaceRing(fraction: fraction, direction: whitespaceMeterDirection, palette: palette, isCompact: fitsAvailableHeight)
                         .frame(width: ringDiameter, height: ringDiameter)
                         .opacity(isInDisplayedMonth ? 1 : 0.3)
                         .allowsHitTesting(false)
@@ -388,7 +387,7 @@ struct MonthCalendarGrid: View {
                 if showsHoliday, let holiday {
                     Text(holiday)
                         .font(.system(size: 7.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(todayForeground ?? palette.critical)
+                        .foregroundStyle(palette.critical)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: clearsHoliday ? Metrics.holidayLabelHeight : nil)
@@ -453,7 +452,7 @@ struct MonthCalendarGrid: View {
                     ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
-                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight, onSolidToday: todayForeground != nil)
+                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight)
                             .contentShape(RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
                             .onTapGesture { onSelectItem?(item) }
                             .draggable(allowsDragging ? item.id.uuidString : "")
@@ -468,7 +467,7 @@ struct MonthCalendarGrid: View {
                     }
 
                     ForEach(visibleTentatives) { entry in
-                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true, tint: todayForeground) {
+                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true) {
                             onSelectTentative(entry)
                         }
                     }
@@ -479,7 +478,7 @@ struct MonthCalendarGrid: View {
                         } label: {
                             Text("ほか \(hiddenCount)件")
                                 .font(.system(size: 8, weight: .semibold, design: .rounded))
-                                .foregroundStyle(todayForeground ?? palette.secondaryText)
+                                .foregroundStyle(palette.secondaryText)
                                 .frame(maxWidth: .infinity, minHeight: fitsAvailableHeight || (isCompact && clearsHoliday) ? 11 : 14, alignment: .leading)
                                 .padding(.horizontal, 2)
                                 .contentShape(Rectangle())
@@ -499,8 +498,8 @@ struct MonthCalendarGrid: View {
         .padding(.bottom, fitsAvailableHeight ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
         .background {
-            if isToday || isSelected {
-                highlight.fill(isToday ? (privacyMode ? palette.accentSoft : palette.calendarTodayFill) : palette.calendarSelectionFill)
+            if isToday {
+                highlight.fill(palette.accentSoft)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -517,7 +516,7 @@ struct MonthCalendarGrid: View {
         }
         .overlay {
             if isSelected {
-                highlight.strokeBorder(todayForeground ?? palette.accent, lineWidth: 1.5)
+                highlight.strokeBorder(palette.accent, lineWidth: 1.5)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -555,9 +554,6 @@ struct MonthCalendarGrid: View {
 
     func dateForeground(for date: Date, workDay: Bool?, isHoliday: Bool) -> Color {
         let isToday = calendar.isDate(date, inSameDayAs: referenceDate)
-        if isToday && !privacyMode, let foreground = palette.calendarTodayForeground {
-            return isHoliday || workDay == false ? palette.calendarTodayHolidayForeground : foreground
-        }
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         if !isInDisplayedMonth && !isToday { return palette.secondaryText.opacity(0.48) }
         if let workDay { return Self.personalDateForeground(workDay: workDay, isHoliday: isHoliday, palette: palette) }
@@ -585,16 +581,15 @@ struct WhitespaceRing: View {
     let direction: WhitespaceMeterDirection
     let palette: MiraThemePalette
     var isCompact = false
-    var tint: Color? = nil
 
     var body: some View {
         let arc = Self.activeArc(fraction: fraction, direction: direction)
         let lineWidth: CGFloat = isCompact ? 1.5 : 2.5
         let circle = Circle().inset(by: isCompact ? lineWidth / 2 : 0)
         ZStack {
-            circle.stroke((tint ?? palette.accent).opacity(0.12), lineWidth: lineWidth)
+            circle.stroke(palette.accent.opacity(0.12), lineWidth: lineWidth)
             circle.trim(from: arc.lowerBound, to: arc.upperBound)
-                .stroke(tint ?? palette.calendarRingStroke, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(palette.calendarRingStroke, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }
@@ -636,7 +631,6 @@ private struct CalendarEventStrip: View {
     let startTime: String?
     var isCompact = false
     var span: MonthCalendarWeekSpanLayout.Segment? = nil
-    var onSolidToday = false
 
     private var appearance: CalendarLabelAppearance? {
         guard let displayOptions, item.kind == .confirmed else { return nil }
@@ -674,7 +668,7 @@ private struct CalendarEventStrip: View {
                 .minimumScaleFactor(0.72)
         }
         .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
-        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace && !(appearance?.textOnly == true && onSolidToday) ? 0.7 : 1)
+        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace ? 0.7 : 1)
         .padding(.horizontal, startTime == nil ? 5 : 3.5)
         .padding(.vertical, isCompact || span != nil ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: span == nil ? nil : height,
@@ -711,7 +705,7 @@ private struct CalendarEventStrip: View {
         if span != nil, appearance?.textOnly == true {
             return chipTag.map { palette.swatch(for: $0).opacity(0.14) } ?? palette.accentSoft
         }
-        if let appearance { return appearance.background(onSolidToday: onSolidToday) }
+        if let appearance { return appearance.background }
         if span != nil, palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil {
             return palette.accentSoft
         }

@@ -26,11 +26,7 @@ struct CalendarLabelAppearance {
     }
 
     var background: Color {
-        background(onSolidToday: false)
-    }
-
-    func background(onSolidToday: Bool) -> Color {
-        if textOnly { return onSolidToday ? palette.elevatedSurface : .clear }
+        if textOnly { return .clear }
         guard let tag else { return palette.elevatedSurface }
         return options.labelStyle == .vivid ? palette.swatch(for: tag) : palette.swatch(for: tag).opacity(0.22)
     }
