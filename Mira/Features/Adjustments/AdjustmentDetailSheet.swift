@@ -132,6 +132,7 @@ struct AdjustmentDetailSheet: View {
                         dismiss()
                     } label: {
                         Label("候補日を探す", systemImage: "calendar.badge.plus")
+                            .foregroundStyle(palette.onAccent)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
@@ -162,12 +163,17 @@ struct AdjustmentDetailSheet: View {
                         }
                         Spacer()
                         if session.status == .draft || session.status == .waiting, candidate.status == .held {
-                            Button("確定") { prepareConfirmation(candidate) }
-                                .font(.subheadline.weight(.semibold))
-                                .buttonStyle(.borderedProminent)
-                                .tint(palette.accent)
-                                .frame(minHeight: 44)
-                                .disabled(isPreparingConfirmation)
+                            Button { prepareConfirmation(candidate) } label: {
+                                Text("確定")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(palette.onAccent)
+                                    .padding(.horizontal, MiraSpacing.md)
+                                    .frame(minHeight: MiraLayout.controlSize)
+                                    .background(palette.accent, in: Capsule())
+                            }
+                            .buttonStyle(MiraPressStyle())
+                            .accessibilityValue("\(candidate.startDate.japaneseDayTitle) \(candidateDescription(candidate))")
+                            .disabled(isPreparingConfirmation)
                         } else {
                             Text(candidateStatus(candidate.status))
                                 .font(.caption.weight(.semibold))
@@ -219,6 +225,7 @@ struct AdjustmentDetailSheet: View {
 
                         ShareLink(item: session.generatedMessage) {
                             Label("共有", systemImage: "square.and.arrow.up")
+                                .foregroundStyle(palette.onAccent)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)

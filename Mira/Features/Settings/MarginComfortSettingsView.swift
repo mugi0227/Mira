@@ -10,7 +10,8 @@ struct MarginComfortSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MiraSpacing.lg) {
                 HStack(spacing: MiraSpacing.md) {
-                    MiraCatView(mood: .relaxed, size: 82)
+                    MiraRingMark(palette: palette, size: 82, spins: false)
+                        .miraCompanion(palette, mood: .relaxed)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("休む量もMiraに任せられます")
                             .font(.title3.bold())

@@ -138,7 +138,7 @@ struct SettingsView: View {
                         tint: palette.success
                     )
                 }
-                Picker("ホームのひとこと目安", selection: Binding(
+                Picker("目標リングの注意表示", selection: Binding(
                     get: { store.marginNudgeThreshold },
                     set: { store.setMarginNudgeThreshold($0) }
                 )) {
@@ -151,7 +151,7 @@ struct SettingsView: View {
             } header: {
                 Text("余白の設計")
             } footer: {
-                Text("予定負荷を見て必要な休息量を自動計算します。ホームのひとことは、余白目標の残り回数に対して入れられる枠が少なくなった月に表示します。")
+                Text("余白目標の残り回数に対して空き枠が少なくなると、ホーム上部の緑のリングに「！」が付きます。倍率が高いほど早めにお知らせします。")
             }
             .listRowBackground(palette.surface)
 
@@ -195,7 +195,7 @@ struct SettingsView: View {
                         symbol: "heart.fill",
                         title: "大切な人",
                         value: store.importantPeople.isEmpty ? "未登録" : "\(store.importantPeople.count)人",
-                        tint: palette.important
+                        tint: palette.accent
                     )
                 }
                 .buttonStyle(.plain)
@@ -269,11 +269,23 @@ private struct SettingsRow: View {
     var body: some View {
         HStack(spacing: MiraSpacing.sm) {
             Image(systemName: symbol).foregroundStyle(tint).frame(width: 28).accessibilityHidden(true)
-            Text(title)
-            Spacer()
-            Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MiraSpacing.xs) {
+                    Text(title)
+                    Spacer(minLength: 0)
+                    Text(value).font(.subheadline).foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: MiraSpacing.xxs) {
+                    Text(title)
+                    Text(value).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .padding(.vertical, MiraSpacing.xs)
+            }
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: MiraLayout.controlSize, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

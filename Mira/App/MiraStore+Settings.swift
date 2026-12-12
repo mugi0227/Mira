@@ -54,7 +54,7 @@ extension MiraStore {
             marginNudgeThreshold = threshold
         } catch {
             context.rollback()
-            toast = "ホームのひとこと目安を保存できませんでした"
+            toast = "目標リングの注意表示を保存できませんでした"
         }
     }
 
