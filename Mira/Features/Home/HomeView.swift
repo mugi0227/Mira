@@ -1,41 +1,6 @@
 import SwiftUI
 import UIKit
 
-private struct HomeFooterTap: UIGestureRecognizerRepresentable {
-    let height: CGFloat
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
-        let tap = UITapGestureRecognizer()
-        tap.delegate = context.coordinator
-        return tap
-    }
-
-    func updateUIGestureRecognizer(_ recognizer: UITapGestureRecognizer, context: Context) {
-        context.coordinator.height = height
-        recognizer.isEnabled = height > 0
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var height: CGFloat = 0
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard height > 0, let view = gestureRecognizer.view else { return false }
-            return touch.location(in: view).y >= view.bounds.maxY - height
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            otherGestureRecognizer is UITapGestureRecognizer
-        }
-    }
-}
-
 private struct MonthHeaderPan: UIGestureRecognizerRepresentable {
     let isEnabled: Bool
     let onEnded: (CGPoint) -> Void
@@ -99,7 +64,17 @@ struct HomeView: View {
     @State private var showGoalDetails = false
     @State private var suggestedDay: Date?
     @State private var topFadeAmount: CGFloat = 0
+    @State private var concept = HomeConcept.launchSelection
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     private let scrollFadeHeight = MiraLayout.Home.scrollFadeHeight
+
+    private var supportsConcepts: Bool {
+        !isFriendView && verticalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var activeConcept: HomeConcept? {
+        supportsConcepts ? concept : nil
+    }
 
     private var friendRecipient: ImportantPersonEntity? {
         store.importantPeople.first { $0.id == friendRecipientID }
@@ -116,28 +91,12 @@ struct HomeView: View {
 
     var body: some View {
         let nudge = isFriendView ? nil : store.currentMonthNudge
-        GeometryReader { viewport in
-            let footer = palette.homeFooterGradient
-            let fullHeight = viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom
-            let footerHeight = footer == nil ? 0 : fullHeight * MiraLayout.Home.footerFraction
-            calendarScroll(footerHeight: footerHeight)
-                .overlay {
-                    footer?
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                .overlay(alignment: .bottom) {
-                    if let date = agendaDate {
-                        dayPanel(for: date)
-                            .frame(maxHeight: viewport.size.height * 0.60, alignment: .bottom)
-                            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-                            .padding(.horizontal, screenInset)
-                            .padding(.bottom, MiraSpacing.xs)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dayPanelHeight = $0 }
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
+        Group {
+            if let activeConcept {
+                conceptHome(activeConcept)
+            } else {
+                standardHome
+            }
         }
         .miraScreenBackground(palette)
         .sheet(isPresented: $showWhitespaceExplanation) {
@@ -170,7 +129,7 @@ struct HomeView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
+        .toolbar(activeConcept == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 friendViewButton
@@ -212,6 +171,7 @@ struct HomeView: View {
                 openedDate = nil
             }
         }
+        .onChange(of: activeConcept) { _, _ in openedDate = nil }
         .onChange(of: isFriendView) { _, _ in openedDate = nil }
         .onChange(of: friendRecipientID) { _, _ in
             if isFriendView { openedDate = nil }
@@ -224,8 +184,63 @@ struct HomeView: View {
         }
     }
 
-    private func calendarScroll(footerHeight: CGFloat) -> some View {
-        GeometryReader { _ in
+    private var standardHome: some View {
+        GeometryReader { viewport in
+            calendarScroll
+                .overlay(alignment: .bottom) {
+                    if let date = agendaDate {
+                        dayPanel(for: date)
+                            .frame(maxHeight: viewport.size.height * 0.60, alignment: .bottom)
+                            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+                            .padding(.horizontal, screenInset)
+                            .padding(.bottom, MiraSpacing.xs)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dayPanelHeight = $0 }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+        }
+    }
+
+    private func conceptHome(_ style: HomeConcept) -> some View {
+        let vertical = store.calendarDisplayOptions.pagesVertically
+        return VStack(spacing: 0) {
+            ConceptMasthead(
+                style: style, palette: palette, month: store.selectedMonth,
+                vertical: vertical, changeMonth: changeMonth, today: {
+                    openDay(store.now)
+                }
+            ) {
+                goalMeter(nudge: store.currentMonthNudge)
+                    .padding(.trailing, 6)
+                friendViewButton.labelStyle(.iconOnly)
+                addMenu
+            }
+            .gesture(MonthHeaderPan(isEnabled: vertical) { translation in
+                pageMonth(primary: translation.y, secondary: translation.x)
+            })
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: MiraSpacing.lg) {
+                        monthGrid(height: proxy.size.height)
+                        VStack(spacing: MiraSpacing.lg) {
+                            whitespaceSummary
+                            nextStepCard
+                            progressSummary
+                        }
+                        .padding(.horizontal, screenInset)
+                        .padding(.bottom, MiraSpacing.lg)
+                    }
+                }
+                .accessibilityIdentifier("homeScroll")
+            }
+            dayPanel(for: store.selectedDate)
+        }
+        .background(style.paper(palette).ignoresSafeArea())
+    }
+
+    private var calendarScroll: some View {
+        let scrollEnd = palette.homeScrollEndGradient
+        return GeometryReader { _ in
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
                 // it, while talking to Mira lives in the tab bar.
@@ -239,36 +254,7 @@ struct HomeView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
 
-                    MonthCalendarGrid(
-                        month: store.selectedMonth,
-                        selectedDate: Binding(
-                            get: { store.selectedDate },
-                            set: { store.selectedDate = $0 }
-                        ),
-                        items: store.items,
-                        palette: palette,
-                        weekStartDay: store.weekStartDay,
-                        whitespaceMeterDirection: store.whitespaceMeterDirection,
-                        displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
-                        showsPublicHolidays: store.showsPublicHolidays,
-                        referenceDate: store.now,
-                        allowsDragging: !isFriendView,
-                        privacyMode: isFriendView,
-                        friendLevel: friendLevel,
-                        baseRules: store.fetchBaseRules(),
-                        openedDate: agendaDate ?? openedDate,
-                        workDays: store.workDayResolver,
-                        sleepSchedule: store.sleepSchedule,
-                        onMoveItem: { id, date in store.moveItem(id: id, to: date) },
-                        onSelectDate: openDay,
-                        onSelectItem: { item in if !isFriendView { selectedItem = item } },
-                        tentativesByDay: isFriendView ? [:] : store.calendarTentativesByDay,
-                        onSelectTentative: { selectedTentative = $0 }
-                    )
-                    .simultaneousGesture(
-                        horizontalMonthSwipe,
-                        isEnabled: !store.calendarDisplayOptions.pagesVertically
-                    )
+                    monthGrid()
 
                     if !isFriendView {
                         whitespaceSummary
@@ -284,10 +270,17 @@ struct HomeView: View {
                 .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
                 .padding(.top, MiraSpacing.xs)
                 .padding(.bottom, MiraSpacing.lg)
+
+                if let scrollEnd {
+                    scrollEnd
+                        .frame(height: MiraLayout.Home.scrollEndBandHeight)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .contentMargins(
                 .bottom,
-                max(MiraLayout.Home.bottomScrollPadding, footerHeight) + (agendaDate == nil ? 0 : dayPanelHeight),
+                (scrollEnd == nil ? MiraLayout.Home.bottomScrollPadding : 0) + (agendaDate == nil ? 0 : dayPanelHeight),
                 for: .scrollContent
             )
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -296,7 +289,6 @@ struct HomeView: View {
             } action: { _, amount in
                 topFadeAmount = amount
             }
-            .gesture(HomeFooterTap(height: footerHeight))
             .accessibilityIdentifier("homeScroll")
         }
         .mask {
@@ -310,7 +302,43 @@ struct HomeView: View {
                 Color.white
             }
         }
+        .padding(.bottom, scrollEnd == nil ? 0 : MiraLayout.Home.bottomScrollPadding + MiraSpacing.xs)
         .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    private func monthGrid(height: CGFloat? = nil) -> some View {
+        MonthCalendarGrid(
+            month: store.selectedMonth,
+            selectedDate: Binding(
+                get: { store.selectedDate },
+                set: { store.selectedDate = $0 }
+            ),
+            items: store.items,
+            palette: palette,
+            concept: activeConcept,
+            preferredHeight: height,
+            weekStartDay: store.weekStartDay,
+            whitespaceMeterDirection: store.whitespaceMeterDirection,
+            displayOptions: isFriendView ? nil : store.calendarDisplayOptions,
+            showsPublicHolidays: store.showsPublicHolidays,
+            referenceDate: store.now,
+            allowsDragging: !isFriendView,
+            privacyMode: isFriendView,
+            friendLevel: friendLevel,
+            baseRules: store.fetchBaseRules(),
+            openedDate: activeConcept == nil ? (agendaDate ?? openedDate) : store.selectedDate,
+            workDays: store.workDayResolver,
+            sleepSchedule: store.sleepSchedule,
+            onMoveItem: { id, date in store.moveItem(id: id, to: date) },
+            onSelectDate: openDay,
+            onSelectItem: { item in if !isFriendView { selectedItem = item } },
+            tentativesByDay: isFriendView ? [:] : store.calendarTentativesByDay,
+            onSelectTentative: { selectedTentative = $0 }
+        )
+        .simultaneousGesture(
+            horizontalMonthSwipe,
+            isEnabled: !store.calendarDisplayOptions.pagesVertically
+        )
     }
 
     private func dayPanel(for date: Date) -> some View {
@@ -330,7 +358,8 @@ struct HomeView: View {
             displayOptions: store.calendarDisplayOptions,
             tentatives: store.calendarTentativesByDay[Calendar.mira.startOfDay(for: date), default: []],
             referenceDate: store.now,
-            onSelectTentative: { selectedTentative = $0 }
+            onSelectTentative: { selectedTentative = $0 },
+            concept: activeConcept
         )
     }
 
@@ -395,7 +424,7 @@ struct HomeView: View {
                         .foregroundStyle(palette.secondaryText)
                 }
             } else {
-                Label("誘いや思いつきは、右下のMiraへ", systemImage: "leaf")
+                Label(store.assistantEnabled ? "誘いや思いつきは「チャット」でMiraに相談" : "右上の＋から予定や余白を追加できます", systemImage: "leaf")
                     .font(.subheadline)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -556,7 +585,7 @@ struct HomeView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 30)
-                .background(isFriendView ? palette.accentSoft : palette.surface.opacity(0.7), in: Capsule())
+                .background(isFriendView ? palette.accentSoft : palette.surface.opacity(activeConcept == nil ? 0.7 : 0), in: Capsule())
                 .contentShape(Rectangle())
                 .frame(minHeight: 44)
         }
@@ -668,13 +697,26 @@ struct HomeView: View {
             Button { store.startManualScheduling() } label: {
                 Label("日程を探す", systemImage: "calendar.badge.clock")
             }
+            #if DEBUG || MIRA_TESTFLIGHT
+            if supportsConcepts {
+                Section("ホームの比較") {
+                    Button("A　月の手帳") { concept = .journal }
+                    Button("B　余白の湖") { concept = .lake }
+                    Button("現在のホーム") { concept = nil }
+                }
+            }
+            #endif
         } label: {
-            Image(systemName: "plus")
-                .font(.body)
-                .foregroundStyle(palette.accent)
-                .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
+            if activeConcept == nil {
+                MiraToolbarAddIcon(palette: palette)
+            } else {
+                Image(systemName: "ellipsis")
+                    .font(.headline)
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 44, height: 44)
+            }
         }
-        .accessibilityLabel("追加メニュー")
+        .accessibilityLabel(activeConcept == nil ? "追加メニュー" : "ホームメニュー")
     }
 
     private func changeMonth(by offset: Int) {
@@ -770,6 +812,7 @@ struct HomeView: View {
             store.updateMarginRecommendation(for: date)
             store.recalculateBalance(for: date)
         }
+        guard activeConcept == nil else { return }
         withAnimation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.78)) {
             openedDate = openedDate.map { Calendar.mira.isDate($0, inSameDayAs: date) } == true ? nil : date
         }

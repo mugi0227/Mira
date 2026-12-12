@@ -73,13 +73,11 @@ struct MiraThemePalette {
     var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
     var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
-    var homeFooterGradient: LinearGradient? {
+    var homeScrollEndGradient: LinearGradient? {
         guard colorStyle == .vividBlue else { return nil }
-        let top = 1 - MiraLayout.Home.footerFraction
-        return LinearGradient(stops: [
-            .init(color: .clear, location: top),
-            .init(color: Color(hex: 0x154FBD), location: top),
-            .init(color: Color(hex: 0x3685D5), location: 1)
+        return LinearGradient(colors: [
+            Color(hex: 0x154FBD),
+            Color(hex: 0x3685D5)
         ], startPoint: .top, endPoint: .bottom)
     }
     var cardBorder: Color {

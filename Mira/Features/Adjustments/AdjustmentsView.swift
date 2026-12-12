@@ -67,15 +67,7 @@ struct AdjustmentsView: View {
                             showPendingCreate = true
                         }
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.body)
-                            .foregroundStyle(palette.isCatSkin ? palette.onAccent : palette.accent)
-                            .frame(width: 44, height: 44)
-                            .background {
-                                if palette.isCatSkin {
-                                    Circle().fill(palette.actionGradient)
-                                }
-                            }
+                        MiraToolbarAddIcon(palette: palette)
                     }
                     .accessibilityLabel(segment == .adjustments ? "日程を探す" : "検討中の誘いを追加")
                 }

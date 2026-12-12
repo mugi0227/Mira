@@ -300,6 +300,12 @@ final class GrillMeFlowUITests: XCTestCase {
         XCTAssertTrue(footer.exists)
         XCTAssertLessThan(footer.frame.maxY, tab.frame.minY, "Last settings content must sit above the tab controls")
         capture("field-02-settings-bottom")
+
+        let people = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "大切な人")).firstMatch
+        XCTAssertTrue(people.isHittable)
+        people.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["大切な人"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["名前や呼び名"].isHittable)
     }
 
     func testOriginalGoalCanBeAddedAndSurvivesRelaunch() throws {

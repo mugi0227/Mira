@@ -659,45 +659,6 @@ final class MiraStyleUITests: XCTestCase {
         let todayCell = app.descendants(matching: .any)["calendar-day-2026-09-01"].firstMatch
         XCTAssertTrue(todayCell.buttons["お茶会、仮押さえ候補"].isHittable)
         capture("vivid-blue-today-off")
-
-        let scroll = app.scrollViews["homeScroll"]
-        let goals = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
-        for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
-        XCTAssertTrue(goals.isHittable)
-        XCTAssertLessThanOrEqual(goals.frame.maxY, app.frame.minY + app.frame.height * 0.85)
-        capture("vivid-blue-scroll-bottom")
-
-        let tabs = app.tabBars.firstMatch
-        tabs.buttons["設定"].tap()
-        let rokuyo = app.switches["calendarShowsRokuyo"]
-        for _ in 0..<5 where !rokuyo.isHittable { app.swipeUp() }
-        XCTAssertTrue(rokuyo.isHittable)
-        if rokuyo.value as? String == "0" {
-            rokuyo.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        }
-        XCTAssertEqual(rokuyo.value as? String, "1")
-        tabs.buttons["ホーム"].tap()
-        for _ in 0..<4 where !app.buttons["前の月"].isHittable { scroll.swipeDown(velocity: .fast) }
-        app.buttons["前の月"].tap()
-        let lastCell = app.descendants(matching: .any)["calendar-day-2026-08-31"].firstMatch
-        XCTAssertTrue(lastCell.waitForExistence(timeout: 5))
-        let hiddenTop = max(lastCell.frame.minY, app.frame.minY + app.frame.height * 0.85)
-        let hiddenBottom = min(lastCell.frame.maxY, tabs.frame.minY)
-        XCTAssertGreaterThan(hiddenBottom, hiddenTop)
-        let footer = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-            dx: lastCell.frame.midX - app.frame.minX,
-            dy: (hiddenTop + hiddenBottom) / 2 - app.frame.minY
-        ))
-        footer.tap()
-        XCTAssertFalse(close.waitForExistence(timeout: 1))
-        let calendar = app.descendants(matching: .any)["monthCalendar"].firstMatch
-        let calendarY = calendar.frame.minY
-        footer.press(forDuration: 0.01, thenDragTo: footer.withOffset(CGVector(dx: 0, dy: -150)),
-                     withVelocity: .slow, thenHoldForDuration: 0.1)
-        XCTAssertLessThan(calendar.frame.minY, calendarY - 30)
-        XCTAssertFalse(close.exists)
-        tabs.buttons["設定"].tap()
-        XCTAssertTrue(rokuyo.waitForExistence(timeout: 5))
     }
 
     func testVividBlueRendersAcrossSkins() {
@@ -712,7 +673,10 @@ final class MiraStyleUITests: XCTestCase {
             app.launchArguments = ["-ui-testing", "-ui-theme", theme, "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
             launchHome()
             let day = app.buttons["calendar-date-2026-09-10"]
-            waitUntilStableAndHittable(day)
+            XCTAssertTrue(day.wait(for: \.isHittable, toEqual: true, timeout: 10), theme)
+            let scroll = app.scrollViews["homeScroll"]
+            let tabs = app.tabBars.firstMatch
+            XCTAssertLessThanOrEqual(scroll.frame.maxY, tabs.frame.minY, theme)
             capture("vivid-\(theme)-home")
             day.tap()
             let close = app.buttons["inlineDayClose"]
@@ -720,6 +684,12 @@ final class MiraStyleUITests: XCTestCase {
             XCTAssertTrue(day.isSelected, theme)
             capture("vivid-\(theme)-selected-day")
             close.tap()
+
+            let goals = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
+            for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
+            XCTAssertTrue(goals.isHittable, theme)
+            XCTAssertLessThanOrEqual(goals.frame.maxY, tabs.frame.minY, theme)
+            capture("vivid-\(theme)-scroll-bottom")
 
             openColorStyles()
             XCTAssertEqual(app.buttons["appColor-vividBlue"].value as? String, "選択中", theme)
