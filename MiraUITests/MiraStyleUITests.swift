@@ -687,7 +687,13 @@ final class MiraStyleUITests: XCTestCase {
 
             let goals = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
             for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
+            let whitespace = app.buttons["monthWhitespaceSummary"]
+            let nextStep = app.descendants(matching: .any)["homeNextStepCard"].firstMatch
+            XCTAssertTrue(whitespace.isHittable, theme)
+            XCTAssertTrue(nextStep.isHittable, theme)
             XCTAssertTrue(goals.isHittable, theme)
+            XCTAssertLessThanOrEqual(whitespace.frame.maxY, nextStep.frame.minY, theme)
+            XCTAssertLessThanOrEqual(nextStep.frame.maxY, goals.frame.minY, theme)
             XCTAssertLessThanOrEqual(goals.frame.maxY, tabs.frame.minY, theme)
             capture("vivid-\(theme)-scroll-bottom")
 

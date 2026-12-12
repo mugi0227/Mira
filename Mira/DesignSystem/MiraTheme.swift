@@ -73,7 +73,7 @@ struct MiraThemePalette {
     var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
     var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
-    var homeScrollEndGradient: LinearGradient? {
+    var homeSummaryGradient: LinearGradient? {
         guard colorStyle == .vividBlue else { return nil }
         return LinearGradient(colors: [
             Color(hex: 0x154FBD),

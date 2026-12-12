@@ -174,11 +174,11 @@ final class MiraStyleTests: XCTestCase {
         XCTAssertEqual(standard.calendarRingStroke, standard.accent.opacity(0.75))
     }
 
-    func testOnlyVividBlueHasAHomeScrollEndGradient() {
+    func testOnlyVividBlueHasAHomeSummaryGradient() {
         for scheme in [ColorScheme.light, .dark] {
             for style in AppColorStyle.allCases {
                 let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
-                XCTAssertEqual(palette.homeScrollEndGradient != nil, style == .vividBlue)
+                XCTAssertEqual(palette.homeSummaryGradient != nil, style == .vividBlue)
             }
         }
     }

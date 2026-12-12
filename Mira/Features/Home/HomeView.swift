@@ -239,48 +239,43 @@ struct HomeView: View {
     }
 
     private var calendarScroll: some View {
-        let scrollEnd = palette.homeScrollEndGradient
+        let summaryGradient = palette.homeSummaryGradient
         return GeometryReader { _ in
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
                 // it, while talking to Mira lives in the tab bar.
-                VStack(spacing: MiraSpacing.lg) {
-                    monthHeader
-                        .padding(.horizontal, screenInset)
-
-                    if isFriendView {
-                        friendViewBanner
+                VStack(spacing: 0) {
+                    VStack(spacing: MiraSpacing.lg) {
+                        monthHeader
                             .padding(.horizontal, screenInset)
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                    }
 
-                    monthGrid()
+                        if isFriendView {
+                            friendViewBanner
+                                .padding(.horizontal, screenInset)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+
+                        monthGrid()
+                    }
 
                     if !isFriendView {
-                        whitespaceSummary
-                            .padding(.horizontal, screenInset)
-
-                        nextStepCard
-                            .padding(.horizontal, screenInset)
-
-                        progressSummary
-                            .padding(.horizontal, screenInset)
+                        VStack(spacing: MiraSpacing.lg) {
+                            whitespaceSummary
+                            nextStepCard
+                            progressSummary
+                        }
+                        .padding(.horizontal, screenInset)
+                        .padding(.vertical, MiraSpacing.lg)
+                        .background { summaryGradient }
                     }
                 }
+                .padding(.bottom, isFriendView ? MiraSpacing.lg : 0)
                 .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: isFriendView)
                 .padding(.top, MiraSpacing.xs)
-                .padding(.bottom, MiraSpacing.lg)
-
-                if let scrollEnd {
-                    scrollEnd
-                        .frame(height: MiraLayout.Home.scrollEndBandHeight)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
             }
             .contentMargins(
                 .bottom,
-                (scrollEnd == nil ? MiraLayout.Home.bottomScrollPadding : 0) + (agendaDate == nil ? 0 : dayPanelHeight),
+                (summaryGradient == nil ? MiraLayout.Home.bottomScrollPadding : 0) + (agendaDate == nil ? 0 : dayPanelHeight),
                 for: .scrollContent
             )
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -302,7 +297,7 @@ struct HomeView: View {
                 Color.white
             }
         }
-        .padding(.bottom, scrollEnd == nil ? 0 : MiraLayout.Home.bottomScrollPadding + MiraSpacing.xs)
+        .padding(.bottom, summaryGradient == nil ? 0 : MiraLayout.Home.bottomScrollPadding + MiraSpacing.xs)
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
