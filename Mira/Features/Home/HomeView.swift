@@ -241,20 +241,7 @@ struct HomeView: View {
                 .padding(.top, MiraSpacing.xs)
                 .padding(.bottom, MiraSpacing.lg)
             }
-            .safeAreaPadding(.bottom, MiraLayout.Home.bottomScrollPadding + (agendaDate == nil ? 0 : dayPanelHeight))
-            // A scroll view's layout frame alone does not contain its drawing.
-            .scrollClipDisabled()
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(
-                        colors: [.white.opacity(1 - topFadeAmount), .white],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: scrollFadeHeight)
-                    Color.white
-                }
-            }
+            .contentMargins(.bottom, MiraLayout.Home.bottomScrollPadding + (agendaDate == nil ? 0 : dayPanelHeight), for: .scrollContent)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 let offset = geometry.contentOffset.y + geometry.contentInsets.top
                 return min(1, max(0, offset / scrollFadeHeight))
@@ -262,6 +249,17 @@ struct HomeView: View {
                 topFadeAmount = amount
             }
             .accessibilityIdentifier("homeScroll")
+        }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [.white.opacity(1 - topFadeAmount), .white],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: scrollFadeHeight)
+                Color.white
+            }
         }
         .ignoresSafeArea(.container, edges: .bottom)
     }
