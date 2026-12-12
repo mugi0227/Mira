@@ -130,10 +130,31 @@ final class MiraStyleTests: XCTestCase {
         let standard = MiraThemePalette(kind: .softMinimal, colorScheme: .light)
         XCTAssertEqual(luminance(vivid.background), 1, accuracy: 0.001)
         XCTAssertEqual(luminance(vivid.surface), 1, accuracy: 0.001)
+        XCTAssertEqual(luminance(vivid.elevatedSurface), 1, accuracy: 0.001)
         XCTAssertGreaterThanOrEqual((luminance(vivid.onAccent) + 0.05) / (luminance(vivid.accent) + 0.05), 7)
         XCTAssertGreaterThanOrEqual((luminance(vivid.accentSoft) + 0.05) / (luminance(vivid.calendarRingStroke) + 0.05), 4.5)
         XCTAssertEqual(vivid.calendarRingStroke, vivid.accent)
         XCTAssertEqual(standard.calendarRingStroke, standard.accent.opacity(0.75))
+    }
+
+    func testVividBlueUsesContrastingTodayAndSelectionColors() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for style in AppColorStyle.allCases {
+                let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
+                if style == .vividBlue {
+                    XCTAssertEqual(palette.calendarTodayFill, palette.accent)
+                    XCTAssertGreaterThanOrEqual(contrast(try XCTUnwrap(palette.calendarTodayForeground), palette.calendarTodayFill), 4.5)
+                    XCTAssertEqual(palette.calendarSelectionFill, palette.accentSoft)
+                    XCTAssertGreaterThanOrEqual(contrast(palette.accent, palette.calendarSelectionFill), 3)
+                    XCTAssertNotNil(palette.homeFooterGradient)
+                } else {
+                    XCTAssertEqual(palette.calendarTodayFill, palette.accentSoft)
+                    XCTAssertNil(palette.calendarTodayForeground)
+                    XCTAssertEqual(palette.calendarSelectionFill, .clear)
+                    XCTAssertNil(palette.homeFooterGradient)
+                }
+            }
+        }
     }
 
     func testMissingOrUnknownColorChoiceDefaultsToBlue() async throws {

@@ -3,6 +3,7 @@ import SwiftUI
 struct MiraThemePalette {
     let kind: AppThemeKind
     var isCatSkin: Bool { kind.isCat }
+    let colorStyle: AppColorStyle
     let isDark: Bool
     let background: Color
     let surface: Color
@@ -26,6 +27,7 @@ struct MiraThemePalette {
         let isDark = colorScheme == .dark
         self.isDark = isDark
         self.kind = kind
+        self.colorStyle = colorStyle
         let colors: (background: UInt32, surface: UInt32, accent: UInt32, soft: UInt32)
         switch (colorStyle, isDark) {
         case (.blue, false):
@@ -71,6 +73,17 @@ struct MiraThemePalette {
     var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
     var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
+    var calendarTodayFill: Color { colorStyle == .vividBlue ? accent : accentSoft }
+    var calendarTodayForeground: Color? { colorStyle == .vividBlue ? onAccent : nil }
+    var calendarSelectionFill: Color { colorStyle == .vividBlue ? accentSoft : .clear }
+    var homeFooterGradient: LinearGradient? {
+        guard colorStyle == .vividBlue else { return nil }
+        return LinearGradient(stops: [
+            .init(color: .clear, location: 0.85),
+            .init(color: Color(hex: 0x154FBD), location: 0.85),
+            .init(color: Color(hex: 0x3685D5), location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+    }
     var cardBorder: Color {
         primaryText.opacity(isDark ? 0.12 : 0.08)
     }

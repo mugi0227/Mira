@@ -95,6 +95,12 @@ struct HomeView: View {
                     }
                 }
         }
+        .background {
+            palette.homeFooterGradient?
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .miraScreenBackground(palette)
         .sheet(isPresented: $showWhitespaceExplanation) {
             NavigationStack {

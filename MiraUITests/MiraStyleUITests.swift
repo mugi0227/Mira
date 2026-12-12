@@ -622,6 +622,14 @@ final class MiraStyleUITests: XCTestCase {
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         launchHome()
         capture("vivid-blue-home")
+        let day = app.buttons["calendar-date-2026-09-10"]
+        waitUntilStableAndHittable(day)
+        day.tap()
+        let close = app.buttons["inlineDayClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(day.isSelected)
+        capture("vivid-blue-selected-day")
+        close.tap()
         openColorStyles()
         XCTAssertEqual(vividBlue.value as? String, "選択中")
         capture("vivid-blue-settings")
