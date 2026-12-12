@@ -5,6 +5,7 @@ struct CalendarTentativeChip: View {
     let palette: MiraThemePalette
     var isCompact = false
     var showsDeadlinePrompt = false
+    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
@@ -13,7 +14,7 @@ struct CalendarTentativeChip: View {
             VStack(alignment: isCompact ? .center : .leading, spacing: 3) {
                 Text(entry.title)
                     .font(isCompact ? .system(size: 9, weight: .medium, design: .rounded) : .subheadline.weight(.medium))
-                    .foregroundStyle(isCompact ? palette.secondaryText : palette.primaryText)
+                    .foregroundStyle(tint ?? (isCompact ? palette.secondaryText : palette.primaryText))
                     .lineLimit(isCompact ? 1 : nil)
                     .minimumScaleFactor(isCompact ? 0.8 : 1)
                 if !isCompact {
@@ -34,7 +35,7 @@ struct CalendarTentativeChip: View {
             .frame(maxWidth: .infinity, minHeight: isCompact ? 16 : 44, alignment: isCompact ? .center : .leading)
             .background(palette.secondaryText.opacity(0.04), in: shape)
             .overlay {
-                shape.strokeBorder(palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                shape.strokeBorder(tint ?? palette.secondaryText.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                     .allowsHitTesting(false)
             }
             .contentShape(shape)

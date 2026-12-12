@@ -453,7 +453,7 @@ struct MonthCalendarGrid: View {
                     ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
-                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight)
+                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight, textOnlyTint: todayForeground)
                             .contentShape(RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
                             .onTapGesture { onSelectItem?(item) }
                             .draggable(allowsDragging ? item.id.uuidString : "")
@@ -468,7 +468,7 @@ struct MonthCalendarGrid: View {
                     }
 
                     ForEach(visibleTentatives) { entry in
-                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true) {
+                        CalendarTentativeChip(entry: entry, palette: palette, isCompact: true, tint: todayForeground) {
                             onSelectTentative(entry)
                         }
                     }
@@ -633,6 +633,7 @@ private struct CalendarEventStrip: View {
     let startTime: String?
     var isCompact = false
     var span: MonthCalendarWeekSpanLayout.Segment? = nil
+    var textOnlyTint: Color? = nil
 
     private var appearance: CalendarLabelAppearance? {
         guard let displayOptions, item.kind == .confirmed else { return nil }
@@ -669,8 +670,8 @@ private struct CalendarEventStrip: View {
                 .multilineTextAlignment(span == nil ? .center : .leading)
                 .minimumScaleFactor(0.72)
         }
-        .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
-        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace ? 0.7 : 1)
+        .foregroundStyle(appearance?.foreground(onUnfilledSurface: textOnlyTint) ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
+        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace && !(appearance?.textOnly == true && textOnlyTint != nil) ? 0.7 : 1)
         .padding(.horizontal, startTime == nil ? 5 : 3.5)
         .padding(.vertical, isCompact || span != nil ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: span == nil ? nil : height,
