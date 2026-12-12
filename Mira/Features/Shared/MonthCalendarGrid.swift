@@ -453,7 +453,7 @@ struct MonthCalendarGrid: View {
                     ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
-                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight, textOnlyTint: todayForeground)
+                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight, onSolidToday: todayForeground != nil)
                             .contentShape(RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
                             .onTapGesture { onSelectItem?(item) }
                             .draggable(allowsDragging ? item.id.uuidString : "")
@@ -636,7 +636,7 @@ private struct CalendarEventStrip: View {
     let startTime: String?
     var isCompact = false
     var span: MonthCalendarWeekSpanLayout.Segment? = nil
-    var textOnlyTint: Color? = nil
+    var onSolidToday = false
 
     private var appearance: CalendarLabelAppearance? {
         guard let displayOptions, item.kind == .confirmed else { return nil }
@@ -673,8 +673,8 @@ private struct CalendarEventStrip: View {
                 .multilineTextAlignment(span == nil ? .center : .leading)
                 .minimumScaleFactor(0.72)
         }
-        .foregroundStyle(appearance?.foreground(onUnfilledSurface: textOnlyTint) ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
-        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace && !(appearance?.textOnly == true && textOnlyTint != nil) ? 0.7 : 1)
+        .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
+        .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace && !(appearance?.textOnly == true && onSolidToday) ? 0.7 : 1)
         .padding(.horizontal, startTime == nil ? 5 : 3.5)
         .padding(.vertical, isCompact || span != nil ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: span == nil ? nil : height,
@@ -711,7 +711,7 @@ private struct CalendarEventStrip: View {
         if span != nil, appearance?.textOnly == true {
             return chipTag.map { palette.swatch(for: $0).opacity(0.14) } ?? palette.accentSoft
         }
-        if let appearance { return appearance.background }
+        if let appearance { return appearance.background(onSolidToday: onSolidToday) }
         if span != nil, palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil {
             return palette.accentSoft
         }

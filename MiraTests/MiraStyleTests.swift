@@ -173,19 +173,26 @@ final class MiraStyleTests: XCTestCase {
         }
     }
 
-    func testTodayTintOnlyAppliesToUnfilledTimedLabels() throws {
-        let palette = MiraThemePalette(kind: .softMinimal, colorScheme: .light, colorStyle: .vividBlue)
-        let tint = try XCTUnwrap(palette.calendarTodayForeground)
-        var options = CalendarDisplayOptions()
-        options.distinguishesTimedEvents = true
-        let timed = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
-        let allDay = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: false)
-        XCTAssertEqual(timed.foreground(onUnfilledSurface: tint), tint)
-        XCTAssertGreaterThanOrEqual(contrast(tint, palette.calendarTodayFill), 4.5)
-        XCTAssertEqual(allDay.foreground(onUnfilledSurface: tint), allDay.foreground)
-        options.distinguishesTimedEvents = false
-        let filled = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
-        XCTAssertEqual(filled.foreground(onUnfilledSurface: tint), filled.foreground)
+    func testSolidTodayKeepsTimedLabelColorsLegible() {
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .vividBlue)
+            var options = CalendarDisplayOptions()
+            options.distinguishesTimedEvents = true
+            let timed = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
+            let sky = CalendarLabelAppearance(options: options, palette: palette, tag: .sky, isTimed: true)
+            let allDay = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: false)
+            XCTAssertEqual(timed.background, .clear)
+            XCTAssertNotEqual(timed.foreground, sky.foreground)
+            for label in [timed, sky] {
+                let background = label.background(onSolidToday: true)
+                XCTAssertEqual(background, palette.elevatedSurface)
+                XCTAssertGreaterThanOrEqual(contrast(label.foreground, background), 4.5)
+            }
+            XCTAssertEqual(allDay.background(onSolidToday: true), allDay.background)
+            options.distinguishesTimedEvents = false
+            let filled = CalendarLabelAppearance(options: options, palette: palette, tag: .red, isTimed: true)
+            XCTAssertEqual(filled.background(onSolidToday: true), filled.background)
+        }
     }
 
     func testMissingOrUnknownColorChoiceDefaultsToBlue() async throws {

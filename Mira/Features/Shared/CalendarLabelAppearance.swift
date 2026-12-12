@@ -20,18 +20,17 @@ struct CalendarLabelAppearance {
     var textOnly: Bool { isTimed && options.distinguishesTimedEvents }
 
     var foreground: Color {
-        foreground(onUnfilledSurface: nil)
-    }
-
-    func foreground(onUnfilledSurface tint: Color?) -> Color {
-        if textOnly, let tint { return tint }
         if textOnly || options.labelStyle == .color { return tag.map(coloredText(for:)) ?? palette.primaryText }
         if options.labelStyle == .ink { return palette.primaryText }
         return tag.map { $0.prefersLightText && $0 != .yellowDeep && $0 != .orangeDeep ? .white : Color(hex: 0x242424) } ?? palette.primaryText
     }
 
     var background: Color {
-        if textOnly { return .clear }
+        background(onSolidToday: false)
+    }
+
+    func background(onSolidToday: Bool) -> Color {
+        if textOnly { return onSolidToday ? palette.elevatedSurface : .clear }
         guard let tag else { return palette.elevatedSurface }
         return options.labelStyle == .vivid ? palette.swatch(for: tag) : palette.swatch(for: tag).opacity(0.22)
     }
