@@ -660,6 +660,43 @@ final class HomeWhitespaceUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
     }
 
+    func testAllNovemberWeeksRemainReachableAfterClosingDayPanel() {
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        for theme in ["softMinimal", "pixelCat", "silhouetteCat", "onelineCat"] {
+            assertAllNovemberWeeksRemainReachable(theme: theme)
+            app.terminate()
+        }
+    }
+
+    private func assertAllNovemberWeeksRemainReachable(theme: String) {
+        launchHome(theme: theme)
+
+        let panel = element("inlineDayPanel")
+        app.buttons["calendar-date-2026-09-02"].tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertGreaterThan(app.frame.height, app.frame.width)
+        app.buttons["inlineDayClose"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+
+        let nextMonth = app.buttons["次の月"]
+        nextMonth.tap()
+        XCTAssertTrue(app.buttons["calendar-date-2026-10-08"].waitForExistence(timeout: 5))
+        nextMonth.tap()
+
+        for day in ["01", "02", "09", "16", "23", "30"] {
+            let date = app.buttons["calendar-date-2026-11-\(day)"]
+            XCTAssertTrue(date.wait(for: \.isHittable, toEqual: true, timeout: 5), "\(theme): November \(day) must be reachable")
+            XCTAssertLessThanOrEqual(date.frame.maxY, app.tabBars.firstMatch.frame.minY)
+        }
+        capture("\(theme)-november-all-weeks")
+        app.buttons["calendar-date-2026-11-30"].tap()
+        XCTAssertTrue(panel.staticTexts["2026年11月30日(月)"].waitForExistence(timeout: 5))
+    }
+
     func testSoftMinimalHomeReachesBottomCard() {
         launchHome(theme: "softMinimal")
         capture("home-initial")
