@@ -28,7 +28,7 @@ struct CalendarLabelAppearance {
 
     var background: Color {
         if isSpanning {
-            guard let tag else { return palette.accentSoft }
+            guard let tag else { return palette.accentSoft.mix(with: palette.accent, by: 0.20) }
             if textOnly { return palette.swatch(for: tag).opacity(0.14) }
         }
         if textOnly { return .clear }

@@ -52,8 +52,9 @@ final class MiraStyleTests: XCTestCase {
                     for isTimed in [false, true] {
                         let bar = CalendarLabelAppearance(options: options, palette: palette, tag: nil,
                                                           isTimed: isTimed, isSpanning: true)
-                        XCTAssertEqual(bar.background, palette.accentSoft, "\(theme) \(scheme) \(color)")
-                        XCTAssertNotEqual(bar.background, palette.surface)
+                        let context = "\(theme) \(scheme) \(color)"
+                        XCTAssertGreaterThanOrEqual(contrast(bar.background, palette.accentSoft), 1.12, context)
+                        XCTAssertGreaterThanOrEqual(contrast(bar.background, palette.surface), 1.12, context)
                         XCTAssertGreaterThanOrEqual(contrast(bar.foreground, bar.background), 4.5)
                     }
 
