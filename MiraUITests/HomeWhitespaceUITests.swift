@@ -47,9 +47,10 @@ final class HomeWhitespaceUITests: XCTestCase {
         }
     }
 
-    func testReturningFromConceptDoesNotRestoreAnotherDaysPanel() {
+    func testHomeMenuComparesBothConceptsWithoutChangingDefault() throws {
         launchHome(theme: "softMinimal")
         let panel = element("inlineDayPanel")
+        XCTAssertFalse(panel.exists)
         let previous = app.buttons["calendar-date-2026-09-02"]
         previous.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 4))
@@ -58,9 +59,23 @@ final class HomeWhitespaceUITests: XCTestCase {
         app.buttons["calendar-date-2026-09-19"].tap()
         XCTAssertTrue(panel.staticTexts["9月19日(土)"].waitForExistence(timeout: 4))
         app.buttons["ホームメニュー"].tap()
+        app.buttons["B　余白の湖"].tap()
+        let slot = try XCTUnwrap(app.buttons["inlineDayTimeBar"].value as? String)
+        XCTAssertTrue(slot.contains("最長の空き"))
+        XCTAssertTrue(panel.staticTexts["9月19日(土)"].exists)
+        app.buttons["ホームメニュー"].tap()
         app.buttons["現在のホーム"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 4))
         XCTAssertFalse(previous.isSelected)
+
+        app.buttons["追加メニュー"].tap()
+        app.buttons["B　余白の湖"].tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 4))
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        XCTAssertTrue(app.buttons["追加メニュー"].waitForExistence(timeout: 12))
+        XCTAssertFalse(panel.exists)
     }
 
     func testSoftMinimalRingSurroundsDateWithoutSeparateMeterRow() {

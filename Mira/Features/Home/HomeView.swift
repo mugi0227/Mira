@@ -680,7 +680,7 @@ struct HomeView: View {
             Button { store.startManualScheduling() } label: {
                 Label("日程を探す", systemImage: "calendar.badge.clock")
             }
-            #if DEBUG
+            #if DEBUG || MIRA_TESTFLIGHT
             Section("ホームの比較") {
                 Button("A　月の手帳") { concept = .journal }
                 Button("B　余白の湖") { concept = .lake }
