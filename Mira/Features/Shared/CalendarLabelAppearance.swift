@@ -16,6 +16,7 @@ struct CalendarLabelAppearance {
     let palette: MiraThemePalette
     let tag: EventColorTag?
     let isTimed: Bool
+    var isSpanning = false
 
     var textOnly: Bool { isTimed && options.distinguishesTimedEvents }
 
@@ -26,6 +27,10 @@ struct CalendarLabelAppearance {
     }
 
     var background: Color {
+        if isSpanning {
+            guard let tag else { return palette.accentSoft }
+            if textOnly { return palette.swatch(for: tag).opacity(0.14) }
+        }
         if textOnly { return .clear }
         guard let tag else { return palette.elevatedSurface }
         return options.labelStyle == .vivid ? palette.swatch(for: tag) : palette.swatch(for: tag).opacity(0.22)
