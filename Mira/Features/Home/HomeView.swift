@@ -68,8 +68,12 @@ struct HomeView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private let scrollFadeHeight = MiraLayout.Home.scrollFadeHeight
 
+    private var supportsConcepts: Bool {
+        !isFriendView && verticalSizeClass != .compact && !dynamicTypeSize.isAccessibilitySize
+    }
+
     private var activeConcept: HomeConcept? {
-        isFriendView || verticalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize ? nil : concept
+        supportsConcepts ? concept : nil
     }
 
     private var friendRecipient: ImportantPersonEntity? {
@@ -681,10 +685,12 @@ struct HomeView: View {
                 Label("日程を探す", systemImage: "calendar.badge.clock")
             }
             #if DEBUG || MIRA_TESTFLIGHT
-            Section("ホームの比較") {
-                Button("A　月の手帳") { concept = .journal }
-                Button("B　余白の湖") { concept = .lake }
-                Button("現在のホーム") { concept = nil }
+            if supportsConcepts {
+                Section("ホームの比較") {
+                    Button("A　月の手帳") { concept = .journal }
+                    Button("B　余白の湖") { concept = .lake }
+                    Button("現在のホーム") { concept = nil }
+                }
             }
             #endif
         } label: {

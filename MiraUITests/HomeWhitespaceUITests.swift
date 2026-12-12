@@ -76,6 +76,12 @@ final class HomeWhitespaceUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["追加メニュー"].waitForExistence(timeout: 12))
         XCTAssertFalse(panel.exists)
+
+        app.buttons["friendViewToggle"].tap()
+        app.buttons["追加メニュー"].tap()
+        XCTAssertTrue(app.buttons["日程を探す"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["A　月の手帳"].exists)
+        XCTAssertFalse(app.buttons["B　余白の湖"].exists)
     }
 
     func testSoftMinimalRingSurroundsDateWithoutSeparateMeterRow() {
