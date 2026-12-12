@@ -605,6 +605,105 @@ final class MiraStyleUITests: XCTestCase {
         capture("blue-white-colors")
     }
 
+    func testVividBlueColorSurvivesRelaunchOnSoftMinimal() {
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-seed-calendar-tentatives", "-ui-theme", "softMinimal",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        launchHome()
+        openColorStyles()
+        let standardBlue = app.buttons["appColor-blue"]
+        let vividBlue = app.buttons["appColor-vividBlue"]
+        XCTAssertEqual(standardBlue.value as? String, "選択中")
+        XCTAssertTrue(vividBlue.waitForExistence(timeout: 5))
+        XCTAssertEqual(vividBlue.label, "ビビッドブルー")
+        vividBlue.tap()
+        XCTAssertEqual(vividBlue.value as? String, "選択中")
+        XCTAssertNotEqual(standardBlue.value as? String, "選択中")
+
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        launchHome()
+        capture("vivid-blue-home")
+        let day = app.buttons["calendar-date-2026-09-10"]
+        waitUntilStableAndHittable(day)
+        day.tap()
+        let close = app.buttons["inlineDayClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(day.isSelected)
+        capture("vivid-blue-selected-day")
+        close.tap()
+        openColorStyles()
+        XCTAssertEqual(vividBlue.value as? String, "選択中")
+        capture("vivid-blue-settings")
+
+        app.navigationBars["アプリの色"].buttons.firstMatch.tap()
+        let calendarDisplay = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
+        for _ in 0..<5 where !calendarDisplay.isHittable { app.swipeUp() }
+        XCTAssertTrue(calendarDisplay.isHittable)
+        calendarDisplay.tap()
+        let timedLabels = app.switches["時間予定の区別"]
+        XCTAssertTrue(timedLabels.waitForExistence(timeout: 5))
+        if timedLabels.value as? String == "0" {
+            timedLabels.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(timedLabels.value as? String, "1")
+        app.tabBars.buttons["ホーム"].tap()
+        let today = app.buttons["calendar-date-2026-09-01"]
+        waitUntilStableAndHittable(today)
+        today.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let workDay = app.descendants(matching: .any)["workDayToggle"].firstMatch
+        XCTAssertEqual(workDay.value as? String, "オン")
+        workDay.tap()
+        XCTAssertEqual(workDay.value as? String, "オフ")
+        close.tap()
+        let todayCell = app.descendants(matching: .any)["calendar-day-2026-09-01"].firstMatch
+        XCTAssertTrue(todayCell.buttons["お茶会、仮押さえ候補"].isHittable)
+        capture("vivid-blue-today-off")
+    }
+
+    func testVividBlueRendersAcrossSkins() {
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        launchHome()
+        openColorStyles()
+        app.buttons["appColor-vividBlue"].tap()
+        app.terminate()
+
+        for theme in ["softMinimal", "pixelCat", "silhouetteCat", "onelineCat"] {
+            app.launchArguments = ["-ui-testing", "-ui-theme", theme, "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+            launchHome()
+            let day = app.buttons["calendar-date-2026-09-10"]
+            XCTAssertTrue(day.wait(for: \.isHittable, toEqual: true, timeout: 10), theme)
+            let scroll = app.scrollViews["homeScroll"]
+            let tabs = app.tabBars.firstMatch
+            XCTAssertLessThanOrEqual(scroll.frame.maxY, tabs.frame.minY, theme)
+            capture("vivid-\(theme)-home")
+            day.tap()
+            let close = app.buttons["inlineDayClose"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5), theme)
+            XCTAssertTrue(day.isSelected, theme)
+            capture("vivid-\(theme)-selected-day")
+            close.tap()
+
+            let goals = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
+            for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
+            let whitespace = app.buttons["monthWhitespaceSummary"]
+            let nextStep = app.descendants(matching: .any)["homeNextStepCard"].firstMatch
+            XCTAssertTrue(whitespace.isHittable, theme)
+            XCTAssertTrue(nextStep.isHittable, theme)
+            XCTAssertTrue(goals.isHittable, theme)
+            XCTAssertLessThanOrEqual(whitespace.frame.maxY, nextStep.frame.minY, theme)
+            XCTAssertLessThanOrEqual(nextStep.frame.maxY, goals.frame.minY, theme)
+            XCTAssertLessThanOrEqual(goals.frame.maxY, tabs.frame.minY, theme)
+            capture("vivid-\(theme)-scroll-bottom")
+
+            openColorStyles()
+            XCTAssertEqual(app.buttons["appColor-vividBlue"].value as? String, "選択中", theme)
+            capture("vivid-\(theme)-settings")
+            app.terminate()
+        }
+    }
+
     private func openColorStyles() {
         app.tabBars.buttons["設定"].tap()
         let colors = app.buttons["appColorSettings"].firstMatch

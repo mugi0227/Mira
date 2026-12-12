@@ -3,6 +3,7 @@ import SwiftUI
 struct MiraThemePalette {
     let kind: AppThemeKind
     var isCatSkin: Bool { kind.isCat }
+    let colorStyle: AppColorStyle
     let isDark: Bool
     let background: Color
     let surface: Color
@@ -11,6 +12,7 @@ struct MiraThemePalette {
     let secondaryText: Color
     let accent: Color
     let accentSoft: Color
+    let calendarRingStroke: Color
     let rest: Color
     let reading: Color
     let important: Color
@@ -25,12 +27,17 @@ struct MiraThemePalette {
         let isDark = colorScheme == .dark
         self.isDark = isDark
         self.kind = kind
+        self.colorStyle = colorStyle
         let colors: (background: UInt32, surface: UInt32, accent: UInt32, soft: UInt32)
         switch (colorStyle, isDark) {
         case (.blue, false):
             colors = (0xF2F7FC, 0xFFFFFF, 0x406B94, 0xE0EDF8)
         case (.blue, true):
             colors = (0x18232E, 0x243342, 0xAED4F3, 0x344B60)
+        case (.vividBlue, false):
+            colors = (0xFFFFFF, 0xFFFFFF, 0x154FBD, 0xD5E5FF)
+        case (.vividBlue, true):
+            colors = (0x121F34, 0x1B2D49, 0x79B6FF, 0x244773)
         case (.sage, false):
             colors = (0xF7F3EB, 0xFFFCF7, 0x5D6C53, 0xE4E8DA)
         case (.sage, true):
@@ -51,6 +58,7 @@ struct MiraThemePalette {
         secondaryText = Color(hex: isDark ? 0xBDC8D1 : 0x5C6B78)
         accent = Color(hex: colors.accent)
         accentSoft = Color(hex: colors.soft)
+        calendarRingStroke = colorStyle == .vividBlue ? accent : accent.opacity(0.75)
         rest = Color(hex: isDark ? 0x35483D : 0xDCE9E2)
         reading = Color(hex: isDark ? 0x4A4135 : 0xEEE4D5)
         important = Color(hex: isDark ? 0x503A40 : 0xF0DDE1)
@@ -65,6 +73,13 @@ struct MiraThemePalette {
     var calendarSurface: Color { surface.opacity(isCatSkin ? 1 : 0.42) }
     var calendarHeader: Color { isCatSkin ? elevatedSurface.opacity(0.7) : background }
     var calendarDivider: Color { primaryText.opacity(isCatSkin ? 0.07 : 0.11) }
+    var homeSummaryGradient: LinearGradient? {
+        guard colorStyle == .vividBlue else { return nil }
+        return LinearGradient(colors: [
+            Color(hex: 0x154FBD),
+            Color(hex: 0x3685D5)
+        ], startPoint: .top, endPoint: .bottom)
+    }
     var cardBorder: Color {
         primaryText.opacity(isDark ? 0.12 : 0.08)
     }

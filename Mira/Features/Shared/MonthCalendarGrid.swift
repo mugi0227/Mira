@@ -612,7 +612,7 @@ struct WhitespaceRing: View {
         ZStack {
             circle.stroke(palette.accent.opacity(0.12), lineWidth: lineWidth)
             circle.trim(from: arc.lowerBound, to: arc.upperBound)
-                .stroke(palette.accent.opacity(0.75), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(palette.calendarRingStroke, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }

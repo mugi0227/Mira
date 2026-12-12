@@ -147,6 +147,59 @@ final class MiraStyleTests: XCTestCase {
         XCTAssertEqual(relaunched.colorStyle, .sage)
     }
 
+    func testVividBlueIsDistinctAndCodable() throws {
+        let style = AppColorStyle.vividBlue
+        XCTAssertTrue(AppColorStyle.allCases.contains(style))
+        let encoded = try JSONEncoder().encode(style)
+        XCTAssertEqual(String(decoding: encoded, as: UTF8.self), "\"vividBlue\"")
+        XCTAssertEqual(try JSONDecoder().decode(AppColorStyle.self, from: encoded), style)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let vivid = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
+            let standard = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .blue)
+            XCTAssertNotEqual(vivid.accent, standard.accent)
+            XCTAssertNotEqual(vivid.accentSoft, standard.accentSoft)
+        }
+    }
+
+    func testVividBlueLightUsesWhiteAndHighContrastCalendarAccents() {
+        let vivid = MiraThemePalette(kind: .softMinimal, colorScheme: .light, colorStyle: .vividBlue)
+        let standard = MiraThemePalette(kind: .softMinimal, colorScheme: .light)
+        XCTAssertEqual(luminance(vivid.background), 1, accuracy: 0.001)
+        XCTAssertEqual(luminance(vivid.surface), 1, accuracy: 0.001)
+        XCTAssertEqual(luminance(vivid.elevatedSurface), 1, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual((luminance(vivid.onAccent) + 0.05) / (luminance(vivid.accent) + 0.05), 7)
+        XCTAssertGreaterThanOrEqual((luminance(vivid.accentSoft) + 0.05) / (luminance(vivid.calendarRingStroke) + 0.05), 4.5)
+        XCTAssertEqual(vivid.calendarRingStroke, vivid.accent)
+        XCTAssertEqual(standard.calendarRingStroke, standard.accent.opacity(0.75))
+    }
+
+    func testOnlyVividBlueHasAHomeSummaryGradient() {
+        for scheme in [ColorScheme.light, .dark] {
+            for style in AppColorStyle.allCases {
+                let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: style)
+                XCTAssertEqual(palette.homeSummaryGradient != nil, style == .vividBlue)
+            }
+        }
+    }
+
+    func testVividBlueTodayKeepsOffDaysAndHolidaysDistinct() throws {
+        let today = try XCTUnwrap(Calendar.mira.date(from: DateComponents(year: 2026, month: 9, day: 1)))
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = MiraThemePalette(kind: .softMinimal, colorScheme: scheme, colorStyle: .vividBlue)
+            let grid = MonthCalendarGrid(month: today, selectedDate: .constant(today), items: [], palette: palette,
+                                         displayOptions: CalendarDisplayOptions(), referenceDate: today)
+            let workDay = grid.dateForeground(for: today, workDay: true, isHoliday: false)
+            let offDay = grid.dateForeground(for: today, workDay: false, isHoliday: false)
+            let holiday = grid.dateForeground(for: today, workDay: true, isHoliday: true)
+            XCTAssertEqual(workDay, palette.primaryText)
+            XCTAssertEqual(offDay, palette.critical.opacity(0.88))
+            XCTAssertEqual(offDay, holiday)
+            XCTAssertNotEqual(offDay, workDay)
+            XCTAssertGreaterThanOrEqual(contrast(workDay, palette.accentSoft), 4.5)
+        }
+    }
+
     func testMissingOrUnknownColorChoiceDefaultsToBlue() async throws {
         let store = makeStore(try makeContainer())
         await store.bootstrap()
