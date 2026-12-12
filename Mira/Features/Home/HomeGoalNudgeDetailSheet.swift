@@ -16,22 +16,22 @@ struct HomeGoalMeterButton: View {
                     MiraCatView(mood: .thinking, size: 30)
                 }
                 ZStack {
-                    Circle().strokeBorder(palette.accent.opacity(0.18), lineWidth: 2.5)
+                    Circle().strokeBorder(palette.goalRingTrack, lineWidth: 2.5)
                     Circle()
                         .inset(by: 1.25)
                         .trim(from: 0, to: progress)
-                        .stroke(palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .stroke(palette.goalRingProgress, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: nudge?.highlightedGoalKind.symbolName ?? "leaf.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.goalRingProgress)
                 }
                 .frame(width: 32, height: 32)
                 .overlay(alignment: .topTrailing) {
                     if nudge != nil {
                         Image(systemName: "exclamationmark.circle.fill")
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, palette.warning)
+                            .foregroundStyle(palette.onWarning, palette.warning)
                             .font(.system(size: 13, weight: .bold))
                             .padding(1)
                             .background(palette.background, in: Circle())

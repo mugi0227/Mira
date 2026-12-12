@@ -63,11 +63,12 @@ struct SelectedDayPanel: View {
 
     private func panelContent(scrollsAsOne: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
+            HStack(spacing: 0) {
                 Text(DateFormatter.mira("yyyy年M月d日(E)").string(from: date))
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
+                Spacer(minLength: MiraSpacing.sm)
+                InlineWorkDayToggle(date: date, palette: palette)
                 Button(action: onAdd) {
                     Image(systemName: "plus")
                         .frame(width: 44, height: 44)
@@ -84,8 +85,6 @@ struct SelectedDayPanel: View {
                     .accessibilityIdentifier("inlineDayClose")
                 }
             }
-
-            InlineWorkDayRow(date: date, hours: workIntervals.map(workTime).joined(separator: "、"), palette: palette)
 
             if items.isEmpty && tentatives.isEmpty {
                 if workIntervals.isEmpty {

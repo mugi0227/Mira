@@ -37,6 +37,12 @@ struct MonthCalendarGrid: View {
     }
 
     private var showsWeekNumbers: Bool { displayOptions?.showsWeekNumbers == true }
+    private var weekNumberWidth: CGFloat { showsWeekNumbers ? 23 : 0 }
+    private var dayTopPadding: CGFloat { fitsAvailableHeight ? 1 : (privacyMode ? 2 : 5) }
+    private var dateHeaderHeight: CGFloat { fitsAvailableHeight ? 24 : (privacyMode ? 26 : 34) }
+    private var holidayHeaderHeight: CGFloat { Metrics.holidayLabelHeight + Metrics.agendaSpacing }
+    private var spanChipHeight: CGFloat { fitsAvailableHeight ? Metrics.compactChipHeight : Metrics.chipHeight }
+    private var spanLaneHeight: CGFloat { spanChipHeight + Metrics.agendaSpacing }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,7 +50,7 @@ struct MonthCalendarGrid: View {
                 if showsWeekNumbers {
                     Text("週").font(.system(size: 9))
                         .foregroundStyle(palette.secondaryText)
-                        .frame(width: 23)
+                        .frame(width: weekNumberWidth)
                 }
                 ForEach(Array(weekStartDay.weekdaySymbols.enumerated()), id: \.offset) { index, symbol in
                     Text(symbol)
@@ -65,27 +71,42 @@ struct MonthCalendarGrid: View {
             let days = cells
             let cellHeight = rowHeight(dayCount: days.count)
             ForEach(0..<(days.count / 7), id: \.self) { week in
+                let weekDays = Array(days[week * 7..<week * 7 + 7])
+                let weekItems = weekDays.map(itemsForDay)
+                let weekHolidays = weekDays.map(publicHoliday)
+                let spans = privacyMode ? nil : weekSpanLayout(
+                    days: weekDays, dayItems: weekItems, holidays: weekHolidays, cellHeight: cellHeight
+                )
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         if showsWeekNumbers {
-                            let number = CalendarDisplayOptions.weekNumber(for: days[week * 7], startingOn: weekStartDay)
+                            let number = CalendarDisplayOptions.weekNumber(for: weekDays[0], startingOn: weekStartDay)
                             Text("\(number)")
                                 .font(.system(size: 9).monospacedDigit())
                                 .foregroundStyle(palette.secondaryText)
-                                .frame(width: 23, height: cellHeight, alignment: .top)
+                                .frame(width: weekNumberWidth, height: cellHeight, alignment: .top)
                                 .padding(.top, 6)
                                 .frame(height: cellHeight, alignment: .top)
                                 .accessibilityLabel("第\(number)週")
                                 .accessibilityIdentifier("monthWeekNumber")
                         }
-                        ForEach(week * 7..<week * 7 + 7, id: \.self) { index in
-                            dayCell(days[index], index: index, cellHeight: cellHeight)
+                        ForEach(weekDays.indices, id: \.self) { column in
+                            dayCell(
+                                weekDays[column], column: column, cellHeight: cellHeight,
+                                dayItems: weekItems[column], holiday: weekHolidays[column],
+                                spanLayout: spans?.layout, spansClearHoliday: spans?.clearsHoliday == true
+                            )
                                 .frame(minWidth: 0, maxWidth: .infinity)
+                        }
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if let spans, !spans.layout.segments.isEmpty {
+                            weekSpans(spans.layout.segments, days: weekDays, cellHeight: cellHeight, clearsHoliday: spans.clearsHoliday)
                         }
                     }
                     if privacyMode && friendLevel == .busyTimes {
                         let weekDate = openedDate.flatMap { date in
-                            days[week * 7..<week * 7 + 7].contains(where: { calendar.isDate($0, inSameDayAs: date) }) ? date : nil
+                            weekDays.contains(where: { calendar.isDate($0, inSameDayAs: date) }) ? date : nil
                         }
                         InlineDayPanelSlot(date: weekDate) { date in
                             friendBusyDayPanel(date)
@@ -164,6 +185,78 @@ struct MonthCalendarGrid: View {
 
     private var rokuyoHeight: CGFloat { displayOptions?.showsRokuyo == true ? 10 : 0 }
 
+    private func showsRokuyo(cellHeight: CGFloat) -> Bool {
+        rokuyoHeight > 0 && (!fitsAvailableHeight || cellHeight >= 52)
+    }
+
+    private func publicHoliday(_ date: Date) -> String? {
+        showsPublicHolidays ? JapanesePublicHolidays.title(on: date, calendar: calendar) : nil
+    }
+
+    private func showsHoliday(_ holiday: String?, hasItems: Bool, cellHeight: CGFloat) -> Bool {
+        holiday != nil && (!fitsAvailableHeight || !hasItems || cellHeight - (showsRokuyo(cellHeight: cellHeight) ? rokuyoHeight : 0) >= 53)
+    }
+
+    private func weekSpanLayout(
+        days: [Date], dayItems: [[CalendarItemSnapshot]], holidays: [String?], cellHeight: CGFloat
+    ) -> (layout: MonthCalendarWeekSpanLayout, clearsHoliday: Bool) {
+        let holidayColumns = Set(days.indices.filter {
+            showsHoliday(holidays[$0], hasItems: !dayItems[$0].isEmpty, cellHeight: cellHeight)
+        })
+        let headerHeight = dayTopPadding + dateHeaderHeight + Metrics.dateToAgendaSpacing
+            + (showsRokuyo(cellHeight: cellHeight) ? rokuyoHeight : 0)
+        let isShortRow = fitsAvailableHeight || cellHeight - rokuyoHeight < Metrics.regularRowHeight
+        func laneLimits(clearsHoliday: Bool) -> [Int] {
+            days.indices.map { column in
+                let leavesRoomForHoliday = clearsHoliday || holidayColumns.contains(column)
+                let availableHeight = cellHeight - headerHeight - (leavesRoomForHoliday ? holidayHeaderHeight : 0)
+                guard availableHeight >= spanChipHeight else { return 0 }
+                if fitsAvailableHeight && dayItems[column].count + tentativesForDay(days[column]).count > 1
+                    && availableHeight < spanLaneHeight + 11 { return 0 }
+                return isShortRow || leavesRoomForHoliday ? 1 : 2
+            }
+        }
+        let layout = MonthCalendarWeekSpanLayout(days: days, items: items, laneLimits: laneLimits(clearsHoliday: false), calendar: calendar)
+        let clearsHoliday = layout.segments.contains { !holidayColumns.isDisjoint(with: $0.columns) }
+        guard clearsHoliday else { return (layout, false) }
+        return (MonthCalendarWeekSpanLayout(days: days, items: items, laneLimits: laneLimits(clearsHoliday: true), calendar: calendar), true)
+    }
+
+    private func weekSpans(
+        _ segments: [MonthCalendarWeekSpanLayout.Segment], days: [Date], cellHeight: CGFloat, clearsHoliday: Bool
+    ) -> some View {
+        let top = dayTopPadding + dateHeaderHeight + Metrics.dateToAgendaSpacing
+            + (showsRokuyo(cellHeight: cellHeight) ? rokuyoHeight : 0)
+            + (clearsHoliday ? holidayHeaderHeight : 0)
+        return GeometryReader { geometry in
+            let columnWidth = max(0, (geometry.size.width - weekNumberWidth) / CGFloat(days.count))
+            ForEach(segments) { segment in
+                let leading = segment.continuesBefore ? 0 : Metrics.dayInset
+                let trailing = segment.continuesAfter ? 0 : Metrics.dayInset
+                let item = segment.item
+                CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: nil,
+                                   isCompact: fitsAvailableHeight, span: segment)
+                    .frame(width: max(0, columnWidth * CGFloat(segment.columns.count) - leading - trailing))
+                    .contentShape(Rectangle())
+                    .onTapGesture { onSelectItem?(item) }
+                    .draggable(allowsDragging ? item.id.uuidString : "")
+                    .dropDestination(for: String.self) { payloads, location in
+                        guard columnWidth > 0 else { return false }
+                        let offset = min(segment.columns.count - 1, Int(max(0, location.x + leading) / columnWidth))
+                        return moveItem(payloads, to: days[segment.columns.lowerBound + offset])
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(item.title)、\(displayOptions?.timeDescription(for: item) ?? item.timeDescription)")
+                    .accessibilityHint("予定の詳細を開く")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onSelectItem?(item) }
+                    .accessibilityIdentifier("calendar-span-\(item.id.uuidString)-\(DateFormatter.mira("yyyy-MM-dd").string(from: days[0]))")
+                    .offset(x: weekNumberWidth + columnWidth * CGFloat(segment.columns.lowerBound) + leading,
+                            y: top + spanLaneHeight * CGFloat(segment.lane))
+            }
+        }
+    }
+
     private func weekdayColor(for index: Int) -> Color {
         let weekday = (calendar.firstWeekday - 1 + index) % 7 + 1
         if let displayOptions, displayOptions.daysOff.contains(weekday) { return palette.critical.opacity(0.86) }
@@ -194,14 +287,14 @@ struct MonthCalendarGrid: View {
     static func previewCounts(
         events: Int, tentatives: Int, limit: Int
     ) -> (events: Int, tentatives: Int, hidden: Int) {
-        let shownEvents = min(events, limit)
-        let shownTentatives = min(tentatives, limit - shownEvents)
-        return (shownEvents, shownTentatives, events + tentatives - shownEvents - shownTentatives)
+        MonthCalendarWeekSpanLayout.previewCounts(events: events, tentatives: tentatives, limit: limit)
     }
 
     @ViewBuilder
-    private func dayCell(_ date: Date, index: Int, cellHeight: CGFloat) -> some View {
-        let dayItems = itemsForDay(date)
+    private func dayCell(
+        _ date: Date, column: Int, cellHeight: CGFloat, dayItems: [CalendarItemSnapshot], holiday: String?,
+        spanLayout: MonthCalendarWeekSpanLayout?, spansClearHoliday: Bool
+    ) -> some View {
         let tentatives = tentativesForDay(date)
         let whitespace = privacyMode ? nil : DayWhitespace(date: date, items: items, baseRules: baseRules, calendar: calendar, workDays: workDays, sleepSchedule: sleepSchedule)
         let meterTime = whitespace.map { "\(whitespaceMeterDirection.timeLabel) \($0.durationText(for: whitespaceMeterDirection))" }
@@ -210,13 +303,13 @@ struct MonthCalendarGrid: View {
         let isInDisplayedMonth = calendar.isDate(date, equalTo: month, toGranularity: .month)
         let workDay: Bool? = privacyMode ? nil : workDays.isWorkDay(date, rules: baseRules, calendar: calendar)
         let isWorkDay = workDay == true
-        let column = index % 7
-        let holiday = showsPublicHolidays ? JapanesePublicHolidays.title(on: date, calendar: calendar) : nil
         let dayInset: CGFloat = privacyMode && friendLevel == .titles ? 0 : Metrics.dayInset
         let isCompact = cellHeight - rokuyoHeight < Metrics.regularRowHeight
-        let showsRokuyo = rokuyoHeight > 0 && (!fitsAvailableHeight || cellHeight >= 52)
-        let showsHoliday = holiday != nil && (!fitsAvailableHeight || dayItems.isEmpty || cellHeight - (showsRokuyo ? rokuyoHeight : 0) >= 53)
-        let agendaPreviewHeight = cellHeight - (showsRokuyo ? rokuyoHeight : 0) - (showsHoliday ? 12 : 0)
+        let showsRokuyo = showsRokuyo(cellHeight: cellHeight)
+        let showsHoliday = showsHoliday(holiday, hasItems: !dayItems.isEmpty, cellHeight: cellHeight)
+        let reservedLanes = spanLayout?.reservedLanes(at: column) ?? 0
+        let clearsHoliday = reservedLanes > 0 && spansClearHoliday
+        let agendaPreviewHeight = cellHeight - (showsRokuyo ? rokuyoHeight : 0) - (showsHoliday || clearsHoliday ? holidayHeaderHeight : 0)
         let holidayLabel = showsHoliday ? "" : holiday.map { "、\($0)" } ?? ""
         let dayLabel = "\(date.japaneseShortDate)を開く" + (isToday ? "、今日" : "") + (isWorkDay ? "、仕事の日" : "")
         let entryCount = dayItems.count + tentatives.count
@@ -225,13 +318,14 @@ struct MonthCalendarGrid: View {
         } else if privacyMode {
             holiday == nil ? 3 : 2
         } else {
-            isCompact ? (holiday == nil ? 1 : 0) : (holiday == nil ? 2 : 1)
+            isCompact ? (holiday == nil || reservedLanes > 0 ? 1 : 0) : (holiday == nil && !clearsHoliday ? 2 : 1)
         }
         let canReplaceOverflowWithTentative = !fitsAvailableHeight && !isCompact && holiday == nil
             && dayItems.count <= 1 && entryCount == visibleItemLimit + 1
         let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
-        let preview = Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
-        let visibleEvents = dayItems.prefix(preview.events)
+        let preview = spanLayout?.previewCounts(at: column, items: dayItems, tentatives: tentatives.count, limit: entryLimit)
+            ?? Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
+        let visibleEvents = dayItems.filter { spanLayout?.spanningIDs.contains($0.id) != true }.prefix(preview.events)
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
         let highlight = RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -244,6 +338,7 @@ struct MonthCalendarGrid: View {
                     .font(.system(size: 8))
                     .foregroundStyle(palette.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: 8, alignment: .trailing)
+                    .frame(height: reservedLanes > 0 ? rokuyoHeight - Metrics.dateToAgendaSpacing : nil)
                     .padding(.trailing, 2)
                     .accessibilityIdentifier("monthRokuyo")
             }
@@ -268,7 +363,7 @@ struct MonthCalendarGrid: View {
                 }
                 .contentShape(Rectangle())
             }
-            .frame(height: fitsAvailableHeight ? 24 : (privacyMode ? 26 : 34))
+            .frame(height: dateHeaderHeight)
             .buttonStyle(.plain)
             .accessibilityLabel(dayLabel + holidayLabel)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -288,15 +383,18 @@ struct MonthCalendarGrid: View {
             // Use the space before the chips without changing their layout.
             .offset(y: privacyMode ? 0 : (fitsAvailableHeight ? Metrics.dateToAgendaSpacing : Metrics.dateRingOffset))
 
-            VStack(spacing: 2) {
+            VStack(spacing: Metrics.agendaSpacing) {
                 if showsHoliday, let holiday {
                     Text(holiday)
                         .font(.system(size: 7.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(palette.critical)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: clearsHoliday ? Metrics.holidayLabelHeight : nil)
                         .padding(.horizontal, 2)
                         .accessibilityIdentifier("monthPublicHoliday")
+                } else if clearsHoliday {
+                    Color.clear.frame(height: Metrics.holidayLabelHeight)
                 }
 
                 if privacyMode {
@@ -347,6 +445,10 @@ struct MonthCalendarGrid: View {
                         }
                     }
                 } else {
+                    if reservedLanes > 0 {
+                        Color.clear.frame(height: CGFloat(reservedLanes) * spanLaneHeight - Metrics.agendaSpacing)
+                    }
+
                     ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
@@ -377,7 +479,7 @@ struct MonthCalendarGrid: View {
                             Text("ほか \(hiddenCount)件")
                                 .font(.system(size: 8, weight: .semibold, design: .rounded))
                                 .foregroundStyle(palette.secondaryText)
-                                .frame(maxWidth: .infinity, minHeight: fitsAvailableHeight ? 11 : 14, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: fitsAvailableHeight || (isCompact && clearsHoliday) ? 11 : 14, alignment: .leading)
                                 .padding(.horizontal, 2)
                                 .contentShape(Rectangle())
                         }
@@ -391,7 +493,7 @@ struct MonthCalendarGrid: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.top, fitsAvailableHeight ? 1 : (privacyMode ? 2 : 5))
+        .padding(.top, dayTopPadding)
         .padding(.horizontal, dayInset)
         .padding(.bottom, fitsAvailableHeight ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
@@ -420,11 +522,7 @@ struct MonthCalendarGrid: View {
             }
         }
         .dropDestination(for: String.self) { payloads, _ in
-            guard allowsDragging, !privacyMode,
-                  let raw = payloads.first,
-                  let id = UUID(uuidString: raw) else { return false }
-            onMoveItem?(id, date)
-            return true
+            moveItem(payloads, to: date)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel(for: date, items: dayItems, meterTime: meterTime, isWorkDay: isWorkDay))
@@ -433,6 +531,14 @@ struct MonthCalendarGrid: View {
         .accessibilityAction(named: "日付を開く") {
             select(date)
         }
+    }
+
+    private func moveItem(_ payloads: [String], to date: Date) -> Bool {
+        guard allowsDragging, !privacyMode,
+              let raw = payloads.first,
+              let id = UUID(uuidString: raw) else { return false }
+        onMoveItem?(id, date)
+        return true
     }
 
     private func select(_ date: Date) {
@@ -524,6 +630,7 @@ private struct CalendarEventStrip: View {
     let displayOptions: CalendarDisplayOptions?
     let startTime: String?
     var isCompact = false
+    var span: MonthCalendarWeekSpanLayout.Segment? = nil
 
     private var appearance: CalendarLabelAppearance? {
         guard let displayOptions, item.kind == .confirmed else { return nil }
@@ -534,6 +641,12 @@ private struct CalendarEventStrip: View {
     }
 
     var body: some View {
+        let radius = MiraLayout.MonthCalendar.chipRadius
+        let leading = span?.continuesBefore == true ? 0 : radius
+        let trailing = span?.continuesAfter == true ? 0 : radius
+        let shape = UnevenRoundedRectangle(topLeadingRadius: leading, bottomLeadingRadius: leading,
+                                           bottomTrailingRadius: trailing, topTrailingRadius: trailing)
+        let height = isCompact ? MiraLayout.MonthCalendar.compactChipHeight : MiraLayout.MonthCalendar.chipHeight
         HStack(spacing: startTime == nil ? 2 : 0.5) {
             if let startTime {
                 Text(startTime)
@@ -551,29 +664,30 @@ private struct CalendarEventStrip: View {
                     weight: displayOptions?.textWeight.fontWeight ?? .semibold, design: .rounded
                 ))
                 .lineLimit(1)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(span == nil ? .center : .leading)
                 .minimumScaleFactor(0.72)
         }
         .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
         .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace ? 0.7 : 1)
         .padding(.horizontal, startTime == nil ? 5 : 3.5)
-        .padding(.vertical, isCompact ? 0 : 3)
-        .frame(maxWidth: .infinity, minHeight: isCompact ? 13 : MiraLayout.MonthCalendar.chipHeight, alignment: .center)
+        .padding(.vertical, isCompact || span != nil ? 0 : 3)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: span == nil ? nil : height,
+               alignment: span == nil ? .center : .leading)
         .background(stripBackground)
         .overlay(alignment: .leading) {
-            if appearance == nil, item.kind != .margin, let tag = item.colorTag {
+            if span?.continuesBefore != true, appearance == nil, item.kind != .margin, let tag = item.colorTag {
                 palette.bar(for: tag).frame(width: startTime == nil ? 2.5 : 2)
             }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: MiraLayout.MonthCalendar.chipRadius, style: .continuous)
+            shape
                 .stroke(
                     item.kind == .margin && !palette.isCatSkin ? palette.primaryText.opacity(0.28)
                         : (chipTag?.needsOutline == true && appearance?.textOnly != true ? palette.primaryText.opacity(0.22) : Color.clear),
                     style: StrokeStyle(lineWidth: 0.7, dash: item.kind == .margin ? [2, 1.5] : [])
                 )
         }
-        .clipShape(RoundedRectangle(cornerRadius: MiraLayout.MonthCalendar.chipRadius, style: .continuous))
+        .clipShape(shape)
     }
 
     /// Margins named after their kind read as a short word; a margin the
@@ -588,7 +702,13 @@ private struct CalendarEventStrip: View {
     }
 
     private var stripBackground: Color {
+        if span != nil, appearance?.textOnly == true {
+            return chipTag.map { palette.swatch(for: $0).opacity(0.14) } ?? palette.accentSoft
+        }
         if let appearance { return appearance.background }
+        if span != nil, palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil {
+            return palette.accentSoft
+        }
         if palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil { return .clear }
         return palette.color(for: item).opacity(item.kind == .margin ? 0.82 : 0.96)
     }

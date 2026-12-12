@@ -67,6 +67,24 @@ final class MiraStyleTests: XCTestCase {
         }
     }
 
+    func testGoalRingPaletteStaysDistinctAndReadableAcrossSkinsAndAppColors() {
+        for scheme in [ColorScheme.light, .dark] {
+            let reference = MiraThemePalette(kind: .softMinimal, colorScheme: scheme)
+            for theme in AppThemeKind.allCases {
+                for style in AppColorStyle.allCases {
+                    let palette = MiraThemePalette(kind: theme, colorScheme: scheme, colorStyle: style)
+                    let variant = "\(theme) \(scheme) \(style)"
+                    XCTAssertEqual(palette.goalRingProgress, reference.goalRingProgress, variant)
+                    XCTAssertEqual(palette.goalRingTrack, reference.goalRingTrack, variant)
+                    XCTAssertNotEqual(palette.goalRingProgress, palette.accent, variant)
+                    XCTAssertGreaterThanOrEqual(contrast(palette.goalRingProgress, palette.background), 4.5, variant)
+                    XCTAssertGreaterThanOrEqual(contrast(palette.goalRingProgress, palette.goalRingTrack), 2, variant)
+                    XCTAssertGreaterThanOrEqual(contrast(palette.onWarning, palette.warning), 4.5, variant)
+                }
+            }
+        }
+    }
+
     func testAssistantSkinDoesNotForceCatVoice() {
         for theme in AppThemeKind.allCases {
             let message = AssistantEngine().message(theme: theme, month: .now, goals: [], items: [])
@@ -192,6 +210,12 @@ final class MiraStyleTests: XCTestCase {
     private func makeStore(_ container: ModelContainer) -> MiraStore {
         MiraStore(container: container, classifier: RuleBasedSemanticClassifier(),
             conversationInterpreter: RuleBasedConversationInterpreter(), draftStorage: DraftStorage())
+    }
+
+    private func contrast(_ first: Color, _ second: Color) -> Double {
+        let foreground = luminance(first)
+        let background = luminance(second)
+        return (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
     }
 
     private func luminance(_ color: Color) -> Double {

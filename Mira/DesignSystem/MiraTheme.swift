@@ -76,6 +76,9 @@ struct MiraThemePalette {
     }
     var botanical: Color { accent.opacity(0.65) }
     var onAccent: Color { isDark ? background : .white }
+    var goalRingProgress: Color { Color(hex: isDark ? 0x83D5A1 : 0x1E7048) }
+    var goalRingTrack: Color { Color(hex: isDark ? 0x48785F : 0x77A98B) }
+    var onWarning: Color { isDark ? Color(hex: 0x293746) : .white }
     var backgroundGradient: LinearGradient {
         LinearGradient(
             colors: [background, background],

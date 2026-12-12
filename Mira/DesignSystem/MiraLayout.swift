@@ -22,6 +22,9 @@ enum MiraLayout {
         static let dateFontSize: CGFloat = 18
         static let dateToAgendaSpacing: CGFloat = 2
         static let dateRingOffset: CGFloat = 1
+        static let agendaSpacing: CGFloat = 2
+        static let holidayLabelHeight: CGFloat = 10
+        static let compactChipHeight: CGFloat = 13
         static let chipFontSize: CGFloat = 10
         static let chipIconSize: CGFloat = 6.5
         static let chipHeight: CGFloat = 18

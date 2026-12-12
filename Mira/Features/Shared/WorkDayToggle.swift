@@ -46,56 +46,35 @@ struct WorkDayToggle: View {
     }
 }
 
-/// One row in the inline day panel: the work hours double as the per-day work toggle.
-struct InlineWorkDayRow: View {
+struct InlineWorkDayToggle: View {
     @Environment(MiraStore.self) private var store
     let date: Date
-    let hours: String
     let palette: MiraThemePalette
     @State private var showsExplanation = false
 
     var body: some View {
         let isWorkDay = store.isWorkDay(date)
-        let detail = isWorkDay ? (hours.isEmpty ? "時間未設定" : hours) : "なし"
-        HStack(spacing: 0) {
-            Button {
-                store.setWorkDay(date, !isWorkDay)
-            } label: {
-                HStack(spacing: MiraSpacing.xs) {
-                    Image(systemName: isWorkDay ? "checkmark.circle.fill" : "circle")
-                        .font(.body)
-                        .foregroundStyle(isWorkDay ? palette.accent : palette.secondaryText.opacity(0.7))
-                    Text("仕事")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isWorkDay ? palette.primaryText : palette.secondaryText)
-                    Text(detail)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(palette.secondaryText)
-                    Spacer(minLength: 0)
-                }
-                .padding(.leading, MiraSpacing.sm)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        Button {
+            store.setWorkDay(date, !isWorkDay)
+        } label: {
+            Image(systemName: WorkDayToggle.symbol(isWorkDay: isWorkDay))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(isWorkDay ? palette.accent : palette.secondaryText)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("仕事 \(detail)")
-            .accessibilityValue(isWorkDay ? "オン" : "オフ")
-            .accessibilityHint("この日を仕事の日にするか切り替えます")
-            .accessibilityAddTraits(.isToggle)
-            .accessibilityIdentifier("workDayToggle")
-
-            Button { showsExplanation = true } label: {
-                Image(systemName: "info.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.secondaryText)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("仕事の日について")
-            .accessibilityIdentifier("workDayInfoButton")
         }
-        .background(palette.secondaryText.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .buttonStyle(.plain)
+        .accessibilityLabel("仕事の日")
+        .accessibilityValue(isWorkDay ? "オン" : "オフ")
+        .accessibilityHint("この日を仕事の日にするか切り替えます")
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityIdentifier("workDayToggle")
+        .contextMenu {
+            Button("仕事の日について", systemImage: "info.circle") { showsExplanation = true }
+        }
+        .accessibilityAction(named: Text("仕事の日について")) {
+            showsExplanation = true
+        }
         .animation(.spring(response: 0.32, dampingFraction: 0.72), value: isWorkDay)
         .workDayExplanationSheet(isPresented: $showsExplanation, date: date, palette: palette)
     }
