@@ -700,6 +700,34 @@ final class MiraStyleUITests: XCTestCase {
         XCTAssertTrue(rokuyo.waitForExistence(timeout: 5))
     }
 
+    func testVividBlueRendersAcrossSkins() {
+        app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal",
+                               "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        launchHome()
+        openColorStyles()
+        app.buttons["appColor-vividBlue"].tap()
+        app.terminate()
+
+        for theme in ["softMinimal", "pixelCat", "silhouetteCat", "onelineCat"] {
+            app.launchArguments = ["-ui-testing", "-ui-theme", theme, "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+            launchHome()
+            let day = app.buttons["calendar-date-2026-09-10"]
+            waitUntilStableAndHittable(day)
+            capture("vivid-\(theme)-home")
+            day.tap()
+            let close = app.buttons["inlineDayClose"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5), theme)
+            XCTAssertTrue(day.isSelected, theme)
+            capture("vivid-\(theme)-selected-day")
+            close.tap()
+
+            openColorStyles()
+            XCTAssertEqual(app.buttons["appColor-vividBlue"].value as? String, "選択中", theme)
+            capture("vivid-\(theme)-settings")
+            app.terminate()
+        }
+    }
+
     private func openColorStyles() {
         app.tabBars.buttons["設定"].tap()
         let colors = app.buttons["appColorSettings"].firstMatch
