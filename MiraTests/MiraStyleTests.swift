@@ -41,6 +41,43 @@ final class MiraStyleTests: XCTestCase {
         }
     }
 
+    func testUntaggedMonthSpansHaveVisibleFillInEverySkin() {
+        for theme in AppThemeKind.allCases {
+            for scheme in [ColorScheme.light, .dark] {
+                for color in AppColorStyle.allCases {
+                    let palette = MiraThemePalette(kind: theme, colorScheme: scheme, colorStyle: color)
+                    var options = CalendarDisplayOptions()
+                    options.distinguishesTimedEvents = true
+
+                    for isTimed in [false, true] {
+                        let bar = CalendarLabelAppearance(options: options, palette: palette, tag: nil,
+                                                          isTimed: isTimed, isSpanning: true)
+                        let context = "\(theme) \(scheme) \(color)"
+                        XCTAssertGreaterThanOrEqual(contrast(bar.background, palette.accentSoft), 1.12, context)
+                        XCTAssertGreaterThanOrEqual(contrast(bar.background, palette.surface), 1.12, context)
+                        XCTAssertGreaterThanOrEqual(contrast(bar.foreground, bar.background), 4.5)
+                    }
+
+                    let event = CalendarLabelAppearance(options: options, palette: palette, tag: nil, isTimed: true)
+                    XCTAssertEqual(event.background, .clear)
+                    let memo = CalendarLabelAppearance(options: options, palette: palette, tag: nil, isTimed: false)
+                    XCTAssertEqual(memo.background, palette.elevatedSurface)
+                }
+            }
+        }
+    }
+
+    func testTaggedMonthSpansKeepTheirEventColorWhenTimedLabelsAreTextOnly() {
+        let palette = MiraThemePalette(kind: .pixelCat, colorScheme: .light)
+        var options = CalendarDisplayOptions()
+        options.distinguishesTimedEvents = true
+        let bar = CalendarLabelAppearance(options: options, palette: palette, tag: .sky, isTimed: true, isSpanning: true)
+        let memo = CalendarLabelAppearance(options: options, palette: palette, tag: .sky, isTimed: false, isSpanning: true)
+
+        XCTAssertEqual(bar.background, palette.swatch(for: .sky).opacity(0.14))
+        XCTAssertEqual(memo.background, palette.swatch(for: .sky))
+    }
+
     func testOneLineCatHasLightAndDarkArtworkForEveryMood() {
         let moods: [CatMood] = [.idle, .relaxed, .sleeping, .thinking, .tired, .warning, .happy, .celebrating, .inviting]
         XCTAssertEqual(Set(moods.map { OneLineCatPose(mood: $0) }), Set(OneLineCatPose.allCases))
