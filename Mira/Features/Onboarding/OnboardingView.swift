@@ -87,7 +87,8 @@ struct OnboardingView: View {
     private var welcome: some View {
         ScrollView {
           VStack(spacing: MiraSpacing.lg) {
-            MiraCatView(mood: .inviting, size: 104)
+            MiraRingMark(palette: palette, size: 104, spins: false)
+                .miraCompanion(palette, mood: .inviting)
             VStack(spacing: MiraSpacing.sm) {
                 Text("空いている時間を埋める前に")
                     .font(.title3.weight(.semibold))
@@ -288,7 +289,8 @@ struct OnboardingView: View {
         ScrollView {
             VStack(spacing: MiraSpacing.lg) {
                 Spacer(minLength: MiraSpacing.lg)
-                MiraCatView(mood: .celebrating, size: 124)
+                MiraRingMark(palette: palette, size: 124, spins: false)
+                    .miraCompanion(palette, mood: .celebrating)
                 onboardingTitle("あなたの余白を置いてみましょう", subtitle: "今ある予定と基本時間を避けて、休む日や自分の時間をおすすめ配置します。")
                     .multilineTextAlignment(.center)
 

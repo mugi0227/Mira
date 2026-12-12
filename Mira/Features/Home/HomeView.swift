@@ -346,7 +346,7 @@ struct HomeView: View {
                         .foregroundStyle(palette.secondaryText)
                 }
             } else {
-                Label("誘いや思いつきは、右下のMiraへ", systemImage: "leaf")
+                Label(store.assistantEnabled ? "誘いや思いつきは「チャット」でMiraに相談" : "右上の＋から予定や余白を追加できます", systemImage: "leaf")
                     .font(.subheadline)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -620,10 +620,7 @@ struct HomeView: View {
                 Label("日程を探す", systemImage: "calendar.badge.clock")
             }
         } label: {
-            Image(systemName: "plus")
-                .font(.body)
-                .foregroundStyle(palette.accent)
-                .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
+            MiraToolbarAddIcon(palette: palette)
         }
         .accessibilityLabel("追加メニュー")
     }

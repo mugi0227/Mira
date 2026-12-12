@@ -25,6 +25,11 @@ final class AdjustmentsNextActionUITests: XCTestCase {
         capture("adjustments-draft", app: app)
 
         cafe.tap()
+        let confirm = app.buttons["確定"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(confirm.frame.height, 44)
+        XCTAssertTrue((confirm.value as? String)?.contains("10月8日") == true)
+        capture("adjustment-candidates", app: app)
         let sent = app.buttons["相手へ送った・返事待ちにする"]
         for _ in 0..<4 where !sent.isHittable { app.swipeUp() }
         XCTAssertTrue(sent.isHittable)

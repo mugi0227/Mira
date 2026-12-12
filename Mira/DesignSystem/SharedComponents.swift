@@ -1,5 +1,16 @@
 import SwiftUI
 
+struct MiraToolbarAddIcon: View {
+    let palette: MiraThemePalette
+
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.body)
+            .foregroundStyle(palette.accent)
+            .frame(width: MiraLayout.controlSize, height: MiraLayout.controlSize)
+    }
+}
+
 struct PrimaryButton: View {
     let title: String
     let symbol: String?

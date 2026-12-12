@@ -36,15 +36,7 @@ struct MarginsView: View {
                 Button {
                     store.presentedEventForm = ManualEventDraft(date: store.selectedDate, isMargin: true)
                 } label: {
-                    Image(systemName: "plus")
-                        .font(.body)
-                        .foregroundStyle(palette.isCatSkin ? palette.onAccent : palette.accent)
-                        .frame(width: 44, height: 44)
-                        .background {
-                            if palette.isCatSkin {
-                                Circle().fill(palette.actionGradient)
-                            }
-                        }
+                    MiraToolbarAddIcon(palette: palette)
                 }
                 .accessibilityLabel("余白を追加")
             }
