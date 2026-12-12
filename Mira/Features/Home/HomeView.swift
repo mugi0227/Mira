@@ -82,7 +82,16 @@ struct HomeView: View {
     var body: some View {
         let nudge = isFriendView ? nil : store.currentMonthNudge
         GeometryReader { viewport in
-            calendarScroll
+            let footer = palette.homeFooterGradient
+            let fullHeight = viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom
+            let footerHeight = footer == nil ? 0 : fullHeight * MiraLayout.Home.footerFraction
+            calendarScroll(bottomPadding: max(MiraLayout.Home.bottomScrollPadding, footerHeight))
+                .overlay {
+                    footer?
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .overlay(alignment: .bottom) {
                     if let date = agendaDate {
                         dayPanel(for: date)
@@ -94,12 +103,6 @@ struct HomeView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-        }
-        .background {
-            palette.homeFooterGradient?
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
         .miraScreenBackground(palette)
         .sheet(isPresented: $showWhitespaceExplanation) {
@@ -186,7 +189,7 @@ struct HomeView: View {
         }
     }
 
-    private var calendarScroll: some View {
+    private func calendarScroll(bottomPadding: CGFloat) -> some View {
         GeometryReader { _ in
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
@@ -247,7 +250,7 @@ struct HomeView: View {
                 .padding(.top, MiraSpacing.xs)
                 .padding(.bottom, MiraSpacing.lg)
             }
-            .safeAreaPadding(.bottom, MiraLayout.Home.bottomScrollPadding + (agendaDate == nil ? 0 : dayPanelHeight))
+            .safeAreaPadding(.bottom, bottomPadding + (agendaDate == nil ? 0 : dayPanelHeight))
             // A scroll view's layout frame alone does not contain its drawing.
             .scrollClipDisabled()
             .mask {

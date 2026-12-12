@@ -79,9 +79,10 @@ struct MiraThemePalette {
     var calendarSelectionFill: Color { colorStyle == .vividBlue ? accentSoft : .clear }
     var homeFooterGradient: LinearGradient? {
         guard colorStyle == .vividBlue else { return nil }
+        let top = 1 - MiraLayout.Home.footerFraction
         return LinearGradient(stops: [
-            .init(color: .clear, location: 0.85),
-            .init(color: Color(hex: 0x154FBD), location: 0.85),
+            .init(color: .clear, location: top),
+            .init(color: Color(hex: 0x154FBD), location: top),
             .init(color: Color(hex: 0x3685D5), location: 1)
         ], startPoint: .top, endPoint: .bottom)
     }

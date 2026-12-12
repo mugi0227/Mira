@@ -7,6 +7,7 @@ enum MiraLayout {
         static let screenInset = MiraSpacing.lg
         static let scrollFadeHeight = MiraSpacing.lg
         static let bottomScrollPadding: CGFloat = 80
+        static let footerFraction: CGFloat = 0.15
     }
 
     enum MonthCalendar {
