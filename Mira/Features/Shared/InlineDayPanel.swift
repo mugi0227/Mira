@@ -20,6 +20,7 @@ private struct AgendaScrollViewport: Layout {
 }
 
 struct SelectedDayPanel: View {
+    @Environment(MiraStore.self) private var store
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     let date: Date
     let items: [CalendarItemSnapshot]
@@ -33,13 +34,16 @@ struct SelectedDayPanel: View {
     let tentatives: [CalendarTentativeEntry]
     let referenceDate: Date
     let onSelectTentative: (CalendarTentativeEntry) -> Void
+    var concept: HomeConcept?
     @State private var lastRowHeight: CGFloat = 44
     private let minimumRowHeight: CGFloat = 44
     private let rowSpacing = MiraSpacing.xs
 
     var body: some View {
         Group {
-            if verticalSizeClass == .compact {
+            if let concept {
+                pinnedDay(concept)
+            } else if verticalSizeClass == .compact {
                 ScrollView {
                     panelContent(scrollsAsOne: true)
                 }
@@ -50,15 +54,74 @@ struct SelectedDayPanel: View {
         }
         .foregroundStyle(palette.primaryText)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 20))
+        .background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: concept == nil ? 20 : 0))
         .overlay {
-            RoundedRectangle(cornerRadius: 20)
-                .strokeBorder(palette.cardBorder, lineWidth: 1)
-                .allowsHitTesting(false)
+            if concept == nil {
+                RoundedRectangle(cornerRadius: 20)
+                    .strokeBorder(palette.cardBorder, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(date.japaneseShortDate)の予定")
         .accessibilityIdentifier("inlineDayPanel")
+    }
+
+    private func pinnedDay(_ style: HomeConcept) -> some View {
+        let whitespace = DayWhitespace(date: date, items: store.items, baseRules: store.fetchBaseRules(),
+                                       workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule)
+        let direction = store.whitespaceMeterDirection
+        let count = items.count + tentatives.count
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Text(DateFormatter.mira("M月d日(E)").string(from: date))
+                    .font(.system(size: 19, weight: .semibold, design: style == .journal ? .serif : .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(direction.timeLabel) \(whitespace.durationText(for: direction))")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .padding(.leading, 12)
+                Spacer(minLength: 0)
+                InlineWorkDayToggle(date: date, palette: palette)
+                Button(action: onAdd) {
+                    Image(systemName: "plus").font(.headline)
+                        .foregroundStyle(palette.onAccent)
+                        .frame(width: 32, height: 32)
+                        .background(palette.accent, in: Circle())
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("\(date.japaneseShortDate)に予定を追加")
+                .accessibilityIdentifier("inlineDayAdd")
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            HStack(spacing: 8) {
+                if count == 0 {
+                    Text(workIntervals.isEmpty ? "予定なし" : "仕事")
+                        .font(.subheadline.bold())
+                    Text(workIntervals.isEmpty ? "ゆっくり過ごせる一日です" : workIntervals.map(workTime).joined(separator: "、"))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(palette.secondaryText)
+                    Spacer(minLength: 0)
+                } else {
+                    agenda
+                    if count > 1 {
+                        Text("\(count)件")
+                            .font(.caption.bold())
+                            .foregroundStyle(palette.accent)
+                    }
+                }
+            }
+            .frame(height: 44)
+            timelineBar(slot: style == .lake ? longestOpening : nil)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 4)
+        .background(style == .journal ? style.paper(palette) : palette.surface, ignoresSafeAreaEdges: [])
+        .overlay(alignment: .top) {
+            Rectangle().fill(style == .journal ? palette.primaryText : palette.calendarDivider)
+                .frame(height: 1)
+        }
     }
 
     private func panelContent(scrollsAsOne: Bool) -> some View {
@@ -100,7 +163,7 @@ struct SelectedDayPanel: View {
                 agenda
             }
 
-            timeBar
+            timelineBar(slot: nil)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
@@ -143,15 +206,37 @@ struct SelectedDayPanel: View {
         }
     }
 
-    private var timeBar: some View {
-        Button(action: onOpenTimeline) {
+    private var longestOpening: DateInterval? {
+        let nextDay = Calendar.mira.startOfDay(for: date).addingDays(1)
+        return DayFreeSlot.freeIntervals(
+            on: date, occupied: store.items.filter(\.countsAgainstWhitespace).map(\.occupiedInterval),
+            baseRules: store.fetchBaseRules(), notBefore: referenceDate, calendar: .mira,
+            workDays: store.workDayResolver, sleepSchedule: store.sleepSchedule
+        )
+        .filter { $0.start < nextDay && $0.duration >= 60 }
+        .max { $0.duration < $1.duration }
+    }
+
+    private func timelineBar(slot: DateInterval?) -> some View {
+        let start = Calendar.mira.startOfDay(for: date)
+        let end = start.addingDays(1)
+        let slotTitle = slot.map {
+            "最長の空き　\(displayOptions.time($0.start))–\($0.end >= end ? "翌" : "")\(displayOptions.time($0.end))"
+        }
+        return Button(action: onOpenTimeline) {
             VStack(spacing: 8) {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule().fill(palette.primaryText.opacity(0.06))
+                        if let slot {
+                            let length = end.timeIntervalSince(start)
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(LinearGradient(colors: [Color(hex: 0x68D6C4), Color(hex: 0x4DA3CF)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: geometry.size.width * min(slot.duration, end.timeIntervalSince(slot.start)) / length)
+                                .offset(x: geometry.size.width * slot.start.timeIntervalSince(start) / length)
+                        }
                         ForEach(Array(workIntervals.enumerated()), id: \.offset) { _, interval in
-                            let start = Calendar.mira.startOfDay(for: date)
-                            let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
                             let length = end.timeIntervalSince(start)
                             let lower = max(0, min(1, interval.start.timeIntervalSince(start) / length))
                             let upper = max(lower, min(1, interval.end.timeIntervalSince(start) / length))
@@ -161,8 +246,6 @@ struct SelectedDayPanel: View {
                                 .offset(x: geometry.size.width * lower)
                         }
                         ForEach(items.filter { $0.countsAgainstWhitespace && $0.exactTimeKnown }) { item in
-                            let start = Calendar.mira.startOfDay(for: date)
-                            let end = Calendar.mira.date(byAdding: .day, value: 1, to: start) ?? start
                             let length = end.timeIntervalSince(start)
                             let lower = max(0, min(1, item.startDate.timeIntervalSince(start) / length))
                             let upper = max(lower, min(1, item.endDate.timeIntervalSince(start) / length))
@@ -177,7 +260,15 @@ struct SelectedDayPanel: View {
                 HStack {
                     Text("0時")
                     Spacer()
-                    Text("12時")
+                    if let slotTitle {
+                        Label(slotTitle, systemImage: "water.waves")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(palette.accent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    } else {
+                        Text("12時")
+                    }
                     Spacer()
                     Text("24時")
                 }
@@ -189,9 +280,9 @@ struct SelectedDayPanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(date.japaneseShortDate)の時間割を開く、予定\(items.count)件")
-        .accessibilityValue(workIntervals.map {
+        .accessibilityValue((workIntervals.map {
             "仕事 \(workTime($0))"
-        }.joined(separator: "、"))
+        } + [slotTitle].compactMap { $0 }).joined(separator: "、"))
         .accessibilityIdentifier("inlineDayTimeBar")
     }
 

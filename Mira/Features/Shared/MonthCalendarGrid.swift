@@ -8,6 +8,7 @@ struct MonthCalendarGrid: View {
     @Binding var selectedDate: Date
     let items: [CalendarItemSnapshot]
     let palette: MiraThemePalette
+    var concept: HomeConcept?
     /// The available month viewport before subtracting the grid's own chrome.
     var preferredHeight: CGFloat? = nil
     var fitsAvailableHeight = false
@@ -38,7 +39,10 @@ struct MonthCalendarGrid: View {
 
     private var showsWeekNumbers: Bool { displayOptions?.showsWeekNumbers == true }
     private var weekNumberWidth: CGFloat { showsWeekNumbers ? 23 : 0 }
-    private var dayTopPadding: CGFloat { fitsAvailableHeight ? 1 : (privacyMode ? 2 : 5) }
+    private var dayTopPadding: CGFloat {
+        if concept == .lake { return 8 }
+        return fitsAvailableHeight ? 1 : (privacyMode ? 2 : 5)
+    }
     private var dateHeaderHeight: CGFloat { fitsAvailableHeight ? 24 : (privacyMode ? 26 : 34) }
     private var holidayHeaderHeight: CGFloat { Metrics.holidayLabelHeight + Metrics.agendaSpacing }
     private var spanChipHeight: CGFloat { fitsAvailableHeight ? Metrics.compactChipHeight : Metrics.chipHeight }
@@ -58,13 +62,13 @@ struct MonthCalendarGrid: View {
                         .foregroundStyle(weekdayColor(for: index))
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: weekdayHeight)
                         .overlay(alignment: .trailing) {
-                            if index < weekStartDay.weekdaySymbols.count - 1 {
+                            if concept == nil && index < weekStartDay.weekdaySymbols.count - 1 {
                                 gridLine.frame(width: Metrics.dividerThickness)
                             }
                         }
                 }
             }
-            .background(palette.calendarHeader)
+            .background(concept == nil ? palette.calendarHeader : .clear)
 
             gridLine.frame(height: Metrics.dividerThickness)
 
@@ -74,7 +78,7 @@ struct MonthCalendarGrid: View {
                 let weekDays = Array(days[week * 7..<week * 7 + 7])
                 let weekItems = weekDays.map(itemsForDay)
                 let weekHolidays = weekDays.map(publicHoliday)
-                let spans = privacyMode ? nil : weekSpanLayout(
+                let spans = privacyMode || concept == .lake ? nil : weekSpanLayout(
                     days: weekDays, dayItems: weekItems, holidays: weekHolidays, cellHeight: cellHeight
                 )
                 VStack(spacing: 0) {
@@ -119,7 +123,7 @@ struct MonthCalendarGrid: View {
         // Inset the entire grid rather than every cell so all seven columns
         // stay aligned, including the leading/trailing days near the corners.
         .padding(.horizontal, privacyMode ? 0 : Metrics.horizontalInset)
-        .background(palette.calendarSurface)
+        .background(concept == nil ? palette.calendarSurface : .clear)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("monthCalendar")
     }
@@ -156,6 +160,10 @@ struct MonthCalendarGrid: View {
         // reducing the original two or three previews to make room.
         let pairedRowHeight = CGFloat(friendTitlePreviewLimit) * Metrics.friendTitlePreviewHeight + Metrics.friendTitleRowChrome
         let regular = (hasPairedPreviews ? pairedRowHeight : Metrics.rowHeight(dayCount: dayCount)) + rokuyoHeight
+        if let concept, let preferredHeight {
+            let available = (preferredHeight - weekdayHeight - Metrics.dividerThickness) / CGFloat(dayCount / 7)
+            return max((concept == .journal ? 82 : 80) + rokuyoHeight, available)
+        }
         guard fitsAvailableHeight, let preferredHeight else { return regular }
         let chrome = weekdayHeight + Metrics.dividerThickness
         return max(39, min(regular, (preferredHeight - chrome) / CGFloat(dayCount / 7)))
@@ -180,7 +188,7 @@ struct MonthCalendarGrid: View {
     }
 
     private var gridLine: some View {
-        Rectangle().fill(palette.calendarDivider)
+        Rectangle().fill(concept == .lake ? .clear : palette.calendarDivider)
     }
 
     private var rokuyoHeight: CGFloat { displayOptions?.showsRokuyo == true ? 10 : 0 }
@@ -328,7 +336,7 @@ struct MonthCalendarGrid: View {
         let visibleEvents = dayItems.filter { spanLayout?.spanningIDs.contains($0.id) != true }.prefix(preview.events)
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
-        let highlight = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        let highlight = RoundedRectangle(cornerRadius: concept == nil ? 5 : 12, style: .continuous)
         let dateFontSize: CGFloat = fitsAvailableHeight ? 11 : Metrics.dateFontSize
         let ringDiameter: CGFloat = fitsAvailableHeight ? 21 : 32
 
@@ -351,7 +359,7 @@ struct MonthCalendarGrid: View {
                         .font(.system(
                             size: dateFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
                             weight: displayOptions?.textWeight.fontWeight ?? (isSelected || isToday ? .semibold : .regular),
-                            design: .rounded
+                            design: concept == .journal ? .serif : .rounded
                         ).monospacedDigit())
                         .foregroundStyle(dateForeground(
                             for: date,
@@ -397,7 +405,13 @@ struct MonthCalendarGrid: View {
                     Color.clear.frame(height: Metrics.holidayLabelHeight)
                 }
 
-                if privacyMode {
+                if concept == .lake, let whitespace {
+                    LakeDayReading(
+                        whitespace: whitespace, items: dayItems, tentativeCount: tentatives.count,
+                        palette: palette, direction: whitespaceMeterDirection
+                    )
+                    .opacity(isInDisplayedMonth ? 1 : 0.42)
+                } else if privacyMode {
                     if friendLevel != .freeOnly {
                         let content = FriendDayContent(date: date, items: dayItems, baseRules: baseRules, level: friendLevel, calendar: calendar, workDays: workDays)
                         if friendLevel == .titles {
@@ -452,7 +466,11 @@ struct MonthCalendarGrid: View {
                     ForEach(visibleEvents) { item in
                         let startTime = displayOptions?.startTime(for: item)
                         HStack(spacing: 0) {
-                            CalendarEventStrip(item: item, palette: palette, displayOptions: displayOptions, startTime: startTime, isCompact: fitsAvailableHeight)
+                            CalendarEventStrip(
+                                item: item, palette: palette, displayOptions: displayOptions,
+                                startTime: startTime, isCompact: fitsAvailableHeight,
+                                journal: concept == .journal && entryCount == 1 && agendaPreviewHeight >= 82
+                            )
                             .contentShape(RoundedRectangle(cornerRadius: Metrics.chipRadius, style: .continuous))
                             .onTapGesture { onSelectItem?(item) }
                             .draggable(allowsDragging ? item.id.uuidString : "")
@@ -463,7 +481,7 @@ struct MonthCalendarGrid: View {
                             .accessibilityAction { onSelectItem?(item) }
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, startTime == nil ? 0 : Metrics.timedChipInset - dayInset)
+                        .padding(.horizontal, startTime == nil || concept == .journal ? 0 : Metrics.timedChipInset - dayInset)
                     }
 
                     ForEach(visibleTentatives) { entry in
@@ -498,7 +516,11 @@ struct MonthCalendarGrid: View {
         .padding(.bottom, fitsAvailableHeight ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: cellHeight, maxHeight: cellHeight, alignment: .topLeading)
         .background {
-            if isToday {
+            if concept == .lake, let whitespace {
+                LakeDayWater(fraction: whitespace.fraction(for: whitespaceMeterDirection), palette: palette, isToday: isToday)
+                    .padding(2)
+                    .opacity(isInDisplayedMonth ? 1 : 0.42)
+            } else if isToday {
                 highlight.fill(palette.accentSoft)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -509,7 +531,7 @@ struct MonthCalendarGrid: View {
             select(date)
         }
         .overlay(alignment: .trailing) {
-            if column < 6 { gridLine.frame(width: Metrics.dividerThickness) }
+            if column < 6 && concept == nil { gridLine.frame(width: Metrics.dividerThickness) }
         }
         .overlay(alignment: .bottom) {
             gridLine.frame(height: Metrics.dividerThickness)
@@ -517,6 +539,7 @@ struct MonthCalendarGrid: View {
         .overlay {
             if isSelected {
                 highlight.strokeBorder(palette.accent, lineWidth: 1.5)
+                    .padding(concept == .lake ? 2 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -631,6 +654,7 @@ private struct CalendarEventStrip: View {
     let startTime: String?
     var isCompact = false
     var span: MonthCalendarWeekSpanLayout.Segment? = nil
+    var journal = false
 
     private var appearance: CalendarLabelAppearance? {
         guard let displayOptions, item.kind == .confirmed else { return nil }
@@ -641,16 +665,18 @@ private struct CalendarEventStrip: View {
     }
 
     var body: some View {
-        let radius = MiraLayout.MonthCalendar.chipRadius
+        let radius: CGFloat = journal ? 6 : MiraLayout.MonthCalendar.chipRadius
         let leading = span?.continuesBefore == true ? 0 : radius
         let trailing = span?.continuesAfter == true ? 0 : radius
         let shape = UnevenRoundedRectangle(topLeadingRadius: leading, bottomLeadingRadius: leading,
                                            bottomTrailingRadius: trailing, topTrailingRadius: trailing)
         let height = isCompact ? MiraLayout.MonthCalendar.compactChipHeight : MiraLayout.MonthCalendar.chipHeight
-        HStack(spacing: startTime == nil ? 2 : 0.5) {
+        let layout = journal && (startTime != nil || symbol != nil)
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: startTime == nil ? 2 : 0.5))
+        layout {
             if let startTime {
                 Text(startTime)
-                    .font(.system(size: 7, weight: .semibold).width(.condensed))
+                    .font(.system(size: journal ? 9 : 7, weight: .semibold).width(.condensed))
                     .fixedSize(horizontal: true, vertical: false)
             } else if let symbol {
                 Image(systemName: symbol)
@@ -663,13 +689,13 @@ private struct CalendarEventStrip: View {
                     size: MiraLayout.MonthCalendar.chipFontSize + CGFloat(displayOptions?.textSize.rawValue ?? 0),
                     weight: displayOptions?.textWeight.fontWeight ?? .semibold, design: .rounded
                 ))
-                .lineLimit(1)
+                .lineLimit(journal ? 2 : 1)
                 .multilineTextAlignment(span == nil ? .center : .leading)
                 .minimumScaleFactor(0.72)
         }
         .foregroundStyle(appearance?.foreground ?? (item.kind == .confirmed && !item.countsAgainstWhitespace ? palette.secondaryText : (chipTag.map(palette.chipText(for:)) ?? palette.primaryText)))
         .opacity(item.kind == .confirmed && !item.countsAgainstWhitespace ? 0.7 : 1)
-        .padding(.horizontal, startTime == nil ? 5 : 3.5)
+        .padding(.horizontal, journal ? 3 : (startTime == nil ? 5 : 3.5))
         .padding(.vertical, isCompact || span != nil ? 0 : 3)
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: span == nil ? nil : height,
                alignment: span == nil ? .center : .leading)

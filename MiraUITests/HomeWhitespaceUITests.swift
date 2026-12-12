@@ -8,6 +8,82 @@ final class HomeWhitespaceUITests: XCTestCase {
         app = XCUIApplication()
     }
 
+    func testHomeConceptsKeepAgendaFixedDuringDateSelection() throws {
+        for concept in ["journal", "lake"] {
+            app.launchArguments = ["-ui-testing", "-reset-demo", "-seed-home-nudge", "-homeConcept", concept,
+                                   "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+            app.launch()
+            let panel = element("inlineDayPanel")
+            XCTAssertTrue(panel.waitForExistence(timeout: 12))
+            let grid = element("monthCalendar")
+            let initialGrid = grid.frame
+            let initialPanel = panel.frame
+            XCTAssertGreaterThan(initialGrid.height, app.frame.height * 0.45)
+            XCTAssertEqual(initialPanel.width, app.frame.width, accuracy: 1)
+            XCTAssertLessThanOrEqual(initialPanel.maxY, app.tabBars.firstMatch.frame.minY + 1)
+            XCTAssertTrue(app.buttons["calendar-date-2026-09-01"].isSelected)
+            let timelineButton = app.buttons["inlineDayTimeBar"]
+            let value = try XCTUnwrap(timelineButton.value as? String)
+            XCTAssertEqual(value.contains("最長の空き"), concept == "lake")
+            if concept == "lake" { XCTAssertTrue(value.contains("18:00–23:00")) }
+            capture("\(concept)-today")
+
+            let date = app.buttons["calendar-date-2026-09-19"]
+            date.tap()
+            XCTAssertTrue(date.isSelected)
+            XCTAssertTrue(panel.staticTexts["9月19日(土)"].waitForExistence(timeout: 4))
+            XCTAssertTrue(panel.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ライブ")).firstMatch.isHittable)
+            XCTAssertEqual(grid.frame, initialGrid)
+            XCTAssertEqual(panel.frame, initialPanel)
+            assertRingClearsCellEdges("2026-09-19")
+            capture("\(concept)-live")
+
+            date.tap()
+            XCTAssertTrue(panel.exists)
+            timelineButton.tap()
+            let timeline = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@", "9月19日"))
+            XCTAssertTrue(timeline.firstMatch.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    func testHomeMenuComparesBothConceptsWithoutChangingDefault() throws {
+        launchHome(theme: "softMinimal")
+        let panel = element("inlineDayPanel")
+        XCTAssertFalse(panel.exists)
+        let previous = app.buttons["calendar-date-2026-09-02"]
+        previous.tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 4))
+        app.buttons["追加メニュー"].tap()
+        app.buttons["A　月の手帳"].tap()
+        app.buttons["calendar-date-2026-09-19"].tap()
+        XCTAssertTrue(panel.staticTexts["9月19日(土)"].waitForExistence(timeout: 4))
+        app.buttons["ホームメニュー"].tap()
+        app.buttons["B　余白の湖"].tap()
+        let slot = try XCTUnwrap(app.buttons["inlineDayTimeBar"].value as? String)
+        XCTAssertTrue(slot.contains("最長の空き"))
+        XCTAssertTrue(panel.staticTexts["9月19日(土)"].exists)
+        app.buttons["ホームメニュー"].tap()
+        app.buttons["現在のホーム"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(previous.isSelected)
+
+        app.buttons["追加メニュー"].tap()
+        app.buttons["B　余白の湖"].tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 4))
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-reset-demo" }
+        app.launch()
+        XCTAssertTrue(app.buttons["追加メニュー"].waitForExistence(timeout: 12))
+        XCTAssertFalse(panel.exists)
+
+        app.buttons["friendViewToggle"].tap()
+        app.buttons["追加メニュー"].tap()
+        XCTAssertTrue(app.buttons["日程を探す"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["A　月の手帳"].exists)
+        XCTAssertFalse(app.buttons["B　余白の湖"].exists)
+    }
+
     func testSoftMinimalRingSurroundsDateWithoutSeparateMeterRow() {
         launchHome(theme: "softMinimal")
         let ring = element("whitespace-2026-09-01")
