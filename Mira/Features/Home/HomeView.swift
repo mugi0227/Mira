@@ -167,6 +167,7 @@ struct HomeView: View {
                 openedDate = nil
             }
         }
+        .onChange(of: activeConcept) { _, _ in openedDate = nil }
         .onChange(of: isFriendView) { _, _ in openedDate = nil }
         .onChange(of: friendRecipientID) { _, _ in
             if isFriendView { openedDate = nil }

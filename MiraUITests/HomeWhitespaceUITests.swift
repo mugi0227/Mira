@@ -47,6 +47,22 @@ final class HomeWhitespaceUITests: XCTestCase {
         }
     }
 
+    func testReturningFromConceptDoesNotRestoreAnotherDaysPanel() {
+        launchHome(theme: "softMinimal")
+        let panel = element("inlineDayPanel")
+        let previous = app.buttons["calendar-date-2026-09-02"]
+        previous.tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 4))
+        app.buttons["追加メニュー"].tap()
+        app.buttons["A　月の手帳"].tap()
+        app.buttons["calendar-date-2026-09-19"].tap()
+        XCTAssertTrue(panel.staticTexts["9月19日(土)"].waitForExistence(timeout: 4))
+        app.buttons["ホームメニュー"].tap()
+        app.buttons["現在のホーム"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(previous.isSelected)
+    }
+
     func testSoftMinimalRingSurroundsDateWithoutSeparateMeterRow() {
         launchHome(theme: "softMinimal")
         let ring = element("whitespace-2026-09-01")
