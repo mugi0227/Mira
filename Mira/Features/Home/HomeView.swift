@@ -1,10 +1,38 @@
 import SwiftUI
 import UIKit
 
-private struct HomeFooterHitArea: Shape {
-    func path(in rect: CGRect) -> Path {
-        let height = rect.height * MiraLayout.Home.footerFraction
-        return Path(CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height))
+private struct HomeFooterTap: UIGestureRecognizerRepresentable {
+    let height: CGFloat
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let tap = UITapGestureRecognizer()
+        tap.delegate = context.coordinator
+        return tap
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UITapGestureRecognizer, context: Context) {
+        context.coordinator.height = height
+        recognizer.isEnabled = height > 0
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var height: CGFloat = 0
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard height > 0, let view = gestureRecognizer.view else { return false }
+            return touch.location(in: view).y >= view.bounds.maxY - height
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            otherGestureRecognizer is UITapGestureRecognizer
+        }
     }
 }
 
@@ -92,12 +120,11 @@ struct HomeView: View {
             let footer = palette.homeFooterGradient
             let fullHeight = viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom
             let footerHeight = footer == nil ? 0 : fullHeight * MiraLayout.Home.footerFraction
-            calendarScroll(bottomPadding: max(MiraLayout.Home.bottomScrollPadding, footerHeight))
+            calendarScroll(footerHeight: footerHeight)
                 .overlay {
                     footer?
-                        .contentShape(HomeFooterHitArea())
-                        .onTapGesture {}
                         .ignoresSafeArea()
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
                 .overlay(alignment: .bottom) {
@@ -197,7 +224,7 @@ struct HomeView: View {
         }
     }
 
-    private func calendarScroll(bottomPadding: CGFloat) -> some View {
+    private func calendarScroll(footerHeight: CGFloat) -> some View {
         GeometryReader { _ in
             ScrollView {
                 // The calendar leads; everything else is secondary and sits below
@@ -258,7 +285,10 @@ struct HomeView: View {
                 .padding(.top, MiraSpacing.xs)
                 .padding(.bottom, MiraSpacing.lg)
             }
-            .safeAreaPadding(.bottom, bottomPadding + (agendaDate == nil ? 0 : dayPanelHeight))
+            .safeAreaPadding(
+                .bottom,
+                max(MiraLayout.Home.bottomScrollPadding, footerHeight) + (agendaDate == nil ? 0 : dayPanelHeight)
+            )
             // A scroll view's layout frame alone does not contain its drawing.
             .scrollClipDisabled()
             .mask {
@@ -278,6 +308,7 @@ struct HomeView: View {
             } action: { _, amount in
                 topFadeAmount = amount
             }
+            .gesture(HomeFooterTap(height: footerHeight))
             .accessibilityIdentifier("homeScroll")
         }
         .ignoresSafeArea(.container, edges: .bottom)

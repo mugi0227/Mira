@@ -684,11 +684,18 @@ final class MiraStyleUITests: XCTestCase {
         let hiddenTop = max(lastCell.frame.minY, app.frame.minY + app.frame.height * 0.85)
         let hiddenBottom = min(lastCell.frame.maxY, tabs.frame.minY)
         XCTAssertGreaterThan(hiddenBottom, hiddenTop)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+        let footer = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
             dx: lastCell.frame.midX - app.frame.minX,
             dy: (hiddenTop + hiddenBottom) / 2 - app.frame.minY
-        )).tap()
+        ))
+        footer.tap()
         XCTAssertFalse(close.waitForExistence(timeout: 1))
+        let calendar = app.descendants(matching: .any)["monthCalendar"].firstMatch
+        let calendarY = calendar.frame.minY
+        footer.press(forDuration: 0.01, thenDragTo: footer.withOffset(CGVector(dx: 0, dy: -150)),
+                     withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertLessThan(calendar.frame.minY, calendarY - 30)
+        XCTAssertFalse(close.exists)
         tabs.buttons["設定"].tap()
         XCTAssertTrue(rokuyo.waitForExistence(timeout: 5))
     }
