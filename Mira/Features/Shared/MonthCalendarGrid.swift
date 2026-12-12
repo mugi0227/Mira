@@ -636,7 +636,7 @@ private struct CalendarEventStrip: View {
         guard let displayOptions, item.kind == .confirmed else { return nil }
         return CalendarLabelAppearance(
             options: displayOptions, palette: palette, tag: chipTag,
-            isTimed: !item.isAllDay && item.exactTimeKnown
+            isTimed: !item.isAllDay && item.exactTimeKnown, isSpanning: span != nil
         )
     }
 
@@ -702,11 +702,8 @@ private struct CalendarEventStrip: View {
     }
 
     private var stripBackground: Color {
-        if span != nil, appearance?.textOnly == true {
-            return chipTag.map { palette.swatch(for: $0).opacity(0.14) } ?? palette.accentSoft
-        }
         if let appearance { return appearance.background }
-        if span != nil, palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil {
+        if span != nil, item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil {
             return palette.accentSoft
         }
         if palette.isCatSkin && item.kind == .confirmed && !item.isImportantTime && item.colorTag == nil { return .clear }
