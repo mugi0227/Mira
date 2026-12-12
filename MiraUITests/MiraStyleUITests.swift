@@ -666,6 +666,31 @@ final class MiraStyleUITests: XCTestCase {
         XCTAssertTrue(goals.isHittable)
         XCTAssertLessThanOrEqual(goals.frame.maxY, app.frame.minY + app.frame.height * 0.85)
         capture("vivid-blue-scroll-bottom")
+
+        let tabs = app.tabBars.firstMatch
+        tabs.buttons["設定"].tap()
+        let rokuyo = app.switches["calendarShowsRokuyo"]
+        for _ in 0..<5 where !rokuyo.isHittable { app.swipeUp() }
+        XCTAssertTrue(rokuyo.isHittable)
+        if rokuyo.value as? String == "0" {
+            rokuyo.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(rokuyo.value as? String, "1")
+        tabs.buttons["ホーム"].tap()
+        for _ in 0..<4 where !app.buttons["前の月"].isHittable { scroll.swipeDown(velocity: .fast) }
+        app.buttons["前の月"].tap()
+        let lastCell = app.descendants(matching: .any)["calendar-day-2026-08-31"].firstMatch
+        XCTAssertTrue(lastCell.waitForExistence(timeout: 5))
+        let hiddenTop = max(lastCell.frame.minY, app.frame.minY + app.frame.height * 0.85)
+        let hiddenBottom = min(lastCell.frame.maxY, tabs.frame.minY)
+        XCTAssertGreaterThan(hiddenBottom, hiddenTop)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+            dx: lastCell.frame.midX - app.frame.minX,
+            dy: (hiddenTop + hiddenBottom) / 2 - app.frame.minY
+        )).tap()
+        XCTAssertFalse(close.waitForExistence(timeout: 1))
+        tabs.buttons["設定"].tap()
+        XCTAssertTrue(rokuyo.waitForExistence(timeout: 5))
     }
 
     private func openColorStyles() {

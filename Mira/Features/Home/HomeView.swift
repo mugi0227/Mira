@@ -1,6 +1,13 @@
 import SwiftUI
 import UIKit
 
+private struct HomeFooterHitArea: Shape {
+    func path(in rect: CGRect) -> Path {
+        let height = rect.height * MiraLayout.Home.footerFraction
+        return Path(CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height))
+    }
+}
+
 private struct MonthHeaderPan: UIGestureRecognizerRepresentable {
     let isEnabled: Bool
     let onEnded: (CGPoint) -> Void
@@ -88,8 +95,9 @@ struct HomeView: View {
             calendarScroll(bottomPadding: max(MiraLayout.Home.bottomScrollPadding, footerHeight))
                 .overlay {
                     footer?
+                        .contentShape(HomeFooterHitArea())
+                        .onTapGesture {}
                         .ignoresSafeArea()
-                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
                 .overlay(alignment: .bottom) {
