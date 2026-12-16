@@ -229,10 +229,10 @@ struct MonthCalendarGrid: View {
                 let leavesRoomForHoliday = clearsHoliday || holidayColumns.contains(column)
                 let availableHeight = cellHeight - headerHeight - (leavesRoomForHoliday ? holidayHeaderHeight : 0)
                 guard availableHeight >= spanChipHeight else { return 0 }
-                if fitsAvailableHeight && dayItems[column].count + tentativesForDay(days[column]).count > 1
-                    && availableHeight < spanLaneHeight + 11 { return 0 }
+                let entryCount = dayItems[column].count + tentativesForDay(days[column]).count
+                if fitsAvailableHeight && entryCount > 1 && availableHeight < spanLaneHeight + 11 { return 0 }
                 let fitsPair = preferredHeight != nil && !fitsAvailableHeight
-                    && cellHeight - rokuyoHeight >= 82 && dayItems[column].count == 2
+                    && cellHeight - rokuyoHeight >= 82 && entryCount == 2
                 return leavesRoomForHoliday || (isShortRow && !fitsPair) ? 1 : 2
             }
         }
@@ -341,7 +341,7 @@ struct MonthCalendarGrid: View {
             isCompact ? (holiday == nil || reservedLanes > 0 ? 1 : 0) : (holiday == nil && !clearsHoliday ? 2 : 1)
         }
         let fitsPair = preferredHeight != nil && agendaPreviewHeight >= 82 && entryCount == 2
-        let fitsExtraTentative = !isCompact && dayItems.count <= 1
+        let fitsExtraTentative = !isCompact && dayItems.count <= 1 && reservedLanes < 2
         let showLastEntry = !fitsAvailableHeight && holiday == nil && entryCount == visibleItemLimit + 1
             && (fitsPair || fitsExtraTentative)
         let entryLimit = visibleItemLimit + (showLastEntry ? 1 : 0)
@@ -350,6 +350,8 @@ struct MonthCalendarGrid: View {
         let visibleEvents = dayItems.filter { spanLayout?.spanningIDs.contains($0.id) != true }.prefix(preview.events)
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
+        // A continuing bar can occupy lane two after the bar above it ends.
+        let fillsFirstLane = reservedLanes == 2 && preview.events + preview.tentatives == 1
         let highlight = RoundedRectangle(cornerRadius: concept == nil ? 5 : 12, style: .continuous)
         let dateFontSize: CGFloat = fitsAvailableHeight ? 11 : Metrics.dateFontSize
         let ringDiameter: CGFloat = fitsAvailableHeight ? 21 : 32
@@ -473,7 +475,7 @@ struct MonthCalendarGrid: View {
                         }
                     }
                 } else {
-                    if reservedLanes > 0 {
+                    if reservedLanes > 0 && !fillsFirstLane {
                         Color.clear.frame(height: CGFloat(reservedLanes) * spanLaneHeight - Metrics.agendaSpacing)
                     }
 
@@ -504,6 +506,9 @@ struct MonthCalendarGrid: View {
                         }
                     }
 
+                    if fillsFirstLane {
+                        Color.clear.frame(height: spanChipHeight)
+                    }
                     if hiddenCount > 0 {
                         Button {
                             select(date)

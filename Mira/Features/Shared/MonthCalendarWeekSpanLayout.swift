@@ -60,7 +60,7 @@ struct MonthCalendarWeekSpanLayout {
     ) -> (events: Int, tentatives: Int, hidden: Int) {
         let spanningCount = items.lazy.filter { spanningIDs.contains($0.id) }.count
         let visibleSpans = segments.lazy.filter { $0.columns.contains(column) }.count
-        let slots = max(0, limit - reservedLanes(at: column))
+        let slots = max(0, limit - visibleSpans)
         let singles = Self.previewCounts(events: items.count - spanningCount, tentatives: tentatives, limit: slots)
         return (singles.events, singles.tentatives, singles.hidden + spanningCount - visibleSpans)
     }
