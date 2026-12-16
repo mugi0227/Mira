@@ -57,21 +57,19 @@ struct CalendarDisplaySettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 if store.calendarDisplayOptions.agendaPresentation == .pinned {
-                    Text("予定と時間割をカレンダーの下に固定します。複数の予定は上下にスクロールできます。横向きや特大の文字サイズでは日付をタップして表示します。")
+                    Text("予定と時間割を下部に固定します。複数の予定は上下にスクロールできます。横向きや特大の文字サイズではタップ表示に切り替わります。以下の設定は固定時には適用されません。")
                         .font(.footnote)
                         .foregroundStyle(palette.secondaryText)
-                } else {
-                    if store.calendarDisplayOptions.agendaPresentation == .always {
-                        Text("予定リストをカレンダーに重ねて常に表示します。")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryText)
-                    }
-                    Picker("リストの高さ", selection: options.agendaHeight) {
-                        ForEach(1...8, id: \.self) { Text("予定\($0)件分").tag($0) }
-                    }
-                    Picker("メモの表示行数", selection: options.memoLines) {
-                        ForEach(1...5, id: \.self) { Text("\($0)行").tag($0) }
-                    }
+                } else if store.calendarDisplayOptions.agendaPresentation == .always {
+                    Text("予定リストをカレンダーに重ねて常に表示します。")
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryText)
+                }
+                Picker("リストの高さ", selection: options.agendaHeight) {
+                    ForEach(1...8, id: \.self) { Text("予定\($0)件分").tag($0) }
+                }
+                Picker("メモの表示行数", selection: options.memoLines) {
+                    ForEach(1...5, id: \.self) { Text("\($0)行").tag($0) }
                 }
             }
             Section {
