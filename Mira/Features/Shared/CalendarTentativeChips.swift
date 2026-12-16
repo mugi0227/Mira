@@ -4,6 +4,7 @@ struct CalendarTentativeChip: View {
     let entry: CalendarTentativeEntry
     let palette: MiraThemePalette
     var isCompact = false
+    var isPinned = false
     var showsDeadlinePrompt = false
     let action: () -> Void
 
@@ -14,9 +15,15 @@ struct CalendarTentativeChip: View {
                 Text(entry.title)
                     .font(isCompact ? .system(size: 9, weight: .medium, design: .rounded) : .subheadline.weight(.medium))
                     .foregroundStyle(isCompact ? palette.secondaryText : palette.primaryText)
-                    .lineLimit(isCompact ? 1 : nil)
+                    .lineLimit(isCompact || isPinned ? 1 : nil)
                     .minimumScaleFactor(isCompact ? 0.8 : 1)
-                if !isCompact {
+                if isPinned {
+                    Text(entry.source.label + (showsDeadlinePrompt ? "・返事の期限を過ぎました" : ""))
+                        .font(.caption)
+                        .foregroundStyle(showsDeadlinePrompt ? palette.critical : palette.secondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else if !isCompact {
                     Text(entry.source.label)
                         .font(.caption)
                         .foregroundStyle(palette.secondaryText)
@@ -30,7 +37,7 @@ struct CalendarTentativeChip: View {
             }
             .fixedSize(horizontal: false, vertical: !isCompact)
             .padding(.horizontal, isCompact ? 3 : MiraSpacing.sm)
-            .padding(.vertical, isCompact ? 1 : MiraSpacing.xs)
+            .padding(.vertical, isPinned ? 0 : (isCompact ? 1 : MiraSpacing.xs))
             .frame(maxWidth: .infinity, minHeight: isCompact ? 16 : 44, alignment: isCompact ? .center : .leading)
             .background(palette.secondaryText.opacity(0.04), in: shape)
             .overlay {

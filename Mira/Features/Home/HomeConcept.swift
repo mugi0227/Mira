@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Opt-in design study. No persisted preference or change to the release default.
 enum HomeConcept: String {
-    case journal, lake
+    case standard, journal, lake
 
     static var launchSelection: Self? {
         #if DEBUG
@@ -15,27 +14,32 @@ enum HomeConcept: String {
     }
 
     func paper(_ palette: MiraThemePalette) -> Color {
-        if palette.isDark { return palette.background }
+        if self == .standard || palette.isDark { return palette.background }
         return self == .journal ? Color(hex: 0xFFFCF5) : Color(hex: 0xF4F9FF)
     }
 }
 
-struct ConceptMasthead<Actions: View>: View {
+struct ConceptMasthead<StandardHeading: View, Actions: View>: View {
     let style: HomeConcept
     let palette: MiraThemePalette
     let month: Date
     let vertical: Bool
     let changeMonth: (Int) -> Void
     let today: () -> Void
+    @ViewBuilder let standardHeading: () -> StandardHeading
     @ViewBuilder let actions: () -> Actions
 
     var body: some View {
         HStack(spacing: 0) {
-            heading
-                .layoutPriority(1)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(month.japaneseMonthTitle)
-                .accessibilityIdentifier("homeMonthHeading")
+            if style == .standard {
+                standardHeading()
+            } else {
+                heading
+                    .layoutPriority(1)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(month.japaneseMonthTitle)
+                    .accessibilityIdentifier("homeMonthHeading")
+            }
             if style == .journal {
                 PressedLeaf()
                     .frame(maxWidth: .infinity, maxHeight: 68)

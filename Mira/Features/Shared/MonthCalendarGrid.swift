@@ -73,11 +73,12 @@ struct MonthCalendarGrid: View {
             gridLine.frame(height: Metrics.dividerThickness)
 
             let days = cells
-            let cellHeight = rowHeight(dayCount: days.count)
+            let baseHeight = rowHeight(dayCount: days.count)
             ForEach(0..<(days.count / 7), id: \.self) { week in
                 let weekDays = Array(days[week * 7..<week * 7 + 7])
                 let weekItems = weekDays.map(itemsForDay)
                 let weekHolidays = weekDays.map(publicHoliday)
+                let cellHeight = weekHeight(baseHeight, days: weekDays, items: weekItems)
                 let spans = privacyMode || concept == .lake ? nil : weekSpanLayout(
                     days: weekDays, dayItems: weekItems, holidays: weekHolidays, cellHeight: cellHeight
                 )
@@ -154,15 +155,24 @@ struct MonthCalendarGrid: View {
         .accessibilityIdentifier("friendBusyDayPanel")
     }
 
+    private func weekHeight(_ base: CGFloat, days: [Date], items: [[CalendarItemSnapshot]]) -> CGFloat {
+        let regular = Metrics.regularRowHeight + rokuyoHeight
+        guard preferredHeight != nil, !fitsAvailableHeight, concept == nil, base < regular else { return base }
+        let needsThirdLine = days.indices.contains {
+            items[$0].count + tentativesForDay(days[$0]).count >= 3
+        }
+        return needsThirdLine ? regular : base
+    }
+
     private func rowHeight(dayCount: Int) -> CGFloat {
         let hasPairedPreviews = privacyMode && friendLevel == .titles
         // Each time/title pair can use three fixed-size lines, without
         // reducing the original two or three previews to make room.
         let pairedRowHeight = CGFloat(friendTitlePreviewLimit) * Metrics.friendTitlePreviewHeight + Metrics.friendTitleRowChrome
         let regular = (hasPairedPreviews ? pairedRowHeight : Metrics.rowHeight(dayCount: dayCount)) + rokuyoHeight
-        if let concept, let preferredHeight {
+        if !fitsAvailableHeight, let preferredHeight {
             let available = (preferredHeight - weekdayHeight - Metrics.dividerThickness) / CGFloat(dayCount / 7)
-            return max((concept == .journal ? 82 : 80) + rokuyoHeight, available)
+            return max((concept == .lake ? 80 : 82) + rokuyoHeight, available)
         }
         guard fitsAvailableHeight, let preferredHeight else { return regular }
         let chrome = weekdayHeight + Metrics.dividerThickness
@@ -328,7 +338,8 @@ struct MonthCalendarGrid: View {
         } else {
             isCompact ? (holiday == nil || reservedLanes > 0 ? 1 : 0) : (holiday == nil && !clearsHoliday ? 2 : 1)
         }
-        let canReplaceOverflowWithTentative = !fitsAvailableHeight && !isCompact && holiday == nil
+        let fitsTentativePair = preferredHeight != nil && agendaPreviewHeight >= 82 && entryCount == 2
+        let canReplaceOverflowWithTentative = !fitsAvailableHeight && (!isCompact || fitsTentativePair) && holiday == nil
             && dayItems.count <= 1 && entryCount == visibleItemLimit + 1
         let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
         let preview = spanLayout?.previewCounts(at: column, items: dayItems, tentatives: tentatives.count, limit: entryLimit)

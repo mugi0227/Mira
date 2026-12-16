@@ -142,7 +142,7 @@ final class SelfTimeChatUITests: XCTestCase {
         require(text, "share as text")
     }
 
-    func testHomeScrollEndsJustAboveTabs() {
+    func testHomeScrollEndsJustAboveAgenda() {
         let companion = app.miraChatButton
         require(companion, "companion", timeout: 12)
         let home = app.scrollViews["homeScroll"]
@@ -153,7 +153,9 @@ final class SelfTimeChatUITests: XCTestCase {
         let progress = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
         require(progress, "monthly progress summary")
         captureScrollState("home-scroll-end")
-        let gap = companion.frame.minY - progress.frame.maxY
+        let panel = app.descendants(matching: .any)["inlineDayPanel"].firstMatch
+        XCTAssertLessThanOrEqual(panel.frame.maxY, companion.frame.minY + 1)
+        let gap = panel.frame.minY - progress.frame.maxY
         XCTAssertGreaterThanOrEqual(gap, 0)
         XCTAssertLessThanOrEqual(gap, 48, "Home should not scroll into unused space above Mira")
         let tabGap = app.buttons["ホーム"].frame.minY - companion.frame.minY

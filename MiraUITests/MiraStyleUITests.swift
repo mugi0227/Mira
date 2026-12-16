@@ -294,9 +294,9 @@ final class MiraStyleUITests: XCTestCase {
                                    "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
             launchHome()
 
-            let identifiers = ["homeMonthHeading", "monthCalendar", "calendar-day-2026-09-02"]
+            let identifiers = ["homeMonthHeading", "monthCalendar", "calendar-day-2026-09-02", "inlineDayPanel"]
             let elements = identifiers.map { app.descendants(matching: .any)[$0].firstMatch }
-                + [app.navigationBars.firstMatch, app.tabBars.firstMatch]
+                + [app.tabBars.firstMatch]
             let frames = try elements.map { element in
                 XCTAssertTrue(element.waitForExistence(timeout: 5), "\(theme): \(element)")
                 return try XCTUnwrap(element.exists ? element.frame : nil)
@@ -376,12 +376,12 @@ final class MiraStyleUITests: XCTestCase {
         XCTAssertLessThan(calendar.frame.minY, initialCalendarY)
         XCTAssertTrue(app.miraChatButton.isHittable)
         XCTAssertEqual(scroll.frame.maxY, viewport.maxY, accuracy: 1)
-        // UIKit includes the top content inset in the scroll's accessibility
-        // frame. The screenshot verifies the rendered safe-area fade as well.
+        XCTAssertEqual(heading.frame.minY, initialHeadingY, accuracy: 1)
         capture("calendar-scrolled-safe-area")
-        for _ in 0..<4 where heading.frame.minY < initialHeadingY - 1 {
+        for _ in 0..<4 where calendar.frame.minY < initialCalendarY - 1 {
             topGutter.press(forDuration: 0.01, thenDragTo: bottomGutter)
         }
+        XCTAssertEqual(calendar.frame.minY, initialCalendarY, accuracy: 1)
         XCTAssertEqual(heading.frame.minY, initialHeadingY, accuracy: 1)
         capture("calendar-returned-header")
     }
@@ -626,11 +626,10 @@ final class MiraStyleUITests: XCTestCase {
         let day = app.buttons["calendar-date-2026-09-10"]
         waitUntilStableAndHittable(day)
         day.tap()
-        let close = app.buttons["inlineDayClose"]
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let panel = app.descendants(matching: .any)["inlineDayPanel"].firstMatch
+        XCTAssertTrue(panel.staticTexts["9月10日(木)"].waitForExistence(timeout: 5))
         XCTAssertTrue(day.isSelected)
         capture("vivid-blue-selected-day")
-        close.tap()
         openColorStyles()
         XCTAssertEqual(vividBlue.value as? String, "選択中")
         capture("vivid-blue-settings")
@@ -650,12 +649,11 @@ final class MiraStyleUITests: XCTestCase {
         let today = app.buttons["calendar-date-2026-09-01"]
         waitUntilStableAndHittable(today)
         today.tap()
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(panel.staticTexts["9月1日(火)"].waitForExistence(timeout: 5))
         let workDay = app.descendants(matching: .any)["workDayToggle"].firstMatch
         XCTAssertEqual(workDay.value as? String, "オン")
         workDay.tap()
         XCTAssertEqual(workDay.value as? String, "オフ")
-        close.tap()
         let todayCell = app.descendants(matching: .any)["calendar-day-2026-09-01"].firstMatch
         XCTAssertTrue(todayCell.buttons["お茶会、仮押さえ候補"].isHittable)
         capture("vivid-blue-today-off")
@@ -679,16 +677,17 @@ final class MiraStyleUITests: XCTestCase {
             XCTAssertLessThanOrEqual(scroll.frame.maxY, tabs.frame.minY, theme)
             capture("vivid-\(theme)-home")
             day.tap()
-            let close = app.buttons["inlineDayClose"]
-            XCTAssertTrue(close.waitForExistence(timeout: 5), theme)
+            let panel = app.descendants(matching: .any)["inlineDayPanel"].firstMatch
+            XCTAssertTrue(panel.staticTexts["9月10日(木)"].waitForExistence(timeout: 5), theme)
             XCTAssertTrue(day.isSelected, theme)
             capture("vivid-\(theme)-selected-day")
-            close.tap()
+            let panelFrame = panel.frame
 
             let goals = app.descendants(matching: .any)["homeGoalSummary"].firstMatch
             for _ in 0..<4 { scroll.swipeUp(velocity: .fast) }
             let whitespace = app.buttons["monthWhitespaceSummary"]
             let nextStep = app.descendants(matching: .any)["homeNextStepCard"].firstMatch
+            XCTAssertEqual(panel.frame, panelFrame, theme)
             XCTAssertTrue(whitespace.isHittable, theme)
             XCTAssertTrue(nextStep.isHittable, theme)
             XCTAssertTrue(goals.isHittable, theme)

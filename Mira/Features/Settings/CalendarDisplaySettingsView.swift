@@ -49,17 +49,29 @@ struct CalendarDisplaySettingsView: View {
             Section("予定リスト") {
                 VStack(alignment: .leading, spacing: MiraSpacing.xs) {
                     Text("リスト表示")
-                    Picker("リスト表示", selection: options.alwaysShowsAgenda) {
-                        Text("タップ時に表示").tag(false)
-                        Text("常に表示").tag(true)
+                    Picker("リスト表示", selection: options.agendaPresentation) {
+                        Text("下部に固定").tag(CalendarDisplayOptions.AgendaPresentation.pinned)
+                        Text("タップ時に表示").tag(CalendarDisplayOptions.AgendaPresentation.onTap)
+                        Text("常に表示").tag(CalendarDisplayOptions.AgendaPresentation.always)
                     }
                     .pickerStyle(.segmented)
                 }
-                Picker("リストの高さ", selection: options.agendaHeight) {
-                    ForEach(1...8, id: \.self) { Text("予定\($0)件分").tag($0) }
-                }
-                Picker("メモの表示行数", selection: options.memoLines) {
-                    ForEach(1...5, id: \.self) { Text("\($0)行").tag($0) }
+                if store.calendarDisplayOptions.agendaPresentation == .pinned {
+                    Text("予定と時間割をカレンダーの下に固定します。複数の予定は上下にスクロールできます。横向きや特大の文字サイズでは日付をタップして表示します。")
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondaryText)
+                } else {
+                    if store.calendarDisplayOptions.agendaPresentation == .always {
+                        Text("予定リストをカレンダーに重ねて常に表示します。")
+                            .font(.footnote)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    Picker("リストの高さ", selection: options.agendaHeight) {
+                        ForEach(1...8, id: \.self) { Text("予定\($0)件分").tag($0) }
+                    }
+                    Picker("メモの表示行数", selection: options.memoLines) {
+                        ForEach(1...5, id: \.self) { Text("\($0)行").tag($0) }
+                    }
                 }
             }
             Section {

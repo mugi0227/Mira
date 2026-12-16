@@ -76,7 +76,8 @@ final class CalendarTentativeUITests: XCTestCase {
         capture("tentative-panel-hold")
         scrollAgenda(agenda, to: panelInvitation)
         XCTAssertTrue(panelInvitation.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        XCTAssertGreaterThan(panelInvitation.frame.height, panelHold.frame.height)
+        XCTAssertEqual(panelInvitation.frame.height, panelHold.frame.height, accuracy: 1)
+        XCTAssertTrue(agenda.frame.contains(panelInvitation.frame))
         XCTAssertGreaterThan(panelInvitation.frame.minY, panelHold.frame.maxY)
         let timeBar = panel.buttons["inlineDayTimeBar"]
         let eventRows = panel.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
@@ -143,15 +144,14 @@ final class CalendarTentativeUITests: XCTestCase {
     }
 
     private func scrollAgenda(_ agenda: XCUIElement, to row: XCUIElement) {
-        for _ in 0..<12 {
+        for _ in 0..<4 {
             guard agenda.isHittable else { return }
             let viewport = agenda.frame
             let target = row.frame
             if row.isHittable && (viewport.contains(target) || target.height > viewport.height) { return }
             let forward = target.midY > viewport.midY
             let start = agenda.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.8 : 0.2))
-            let distance = min(0.6, max(0.15, abs(target.midY - viewport.midY) / max(1, viewport.height)))
-            let end = agenda.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: forward ? 0.8 - distance : 0.2 + distance))
+            let end = start.withOffset(CGVector(dx: 0, dy: viewport.midY - target.midY))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
     }
