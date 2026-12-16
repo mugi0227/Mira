@@ -610,6 +610,9 @@ final class HomeWhitespaceUITests: XCTestCase {
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-"))
         for (index, title) in ["打ち合わせ", "カフェでひと息", "資料の確認", "本を買う", "友達に電話"].enumerated() {
             addPanelEvent(title, using: add)
+            if index == 0 {
+                XCTAssertFalse(app.buttons["calendar-overflow-2026-09-02"].exists)
+            }
             if index == 1 {
                 XCTAssertEqual(rows.count, 3)
                 XCTAssertTrue(app.staticTexts["appToast"].waitForNonExistence(timeout: 6))

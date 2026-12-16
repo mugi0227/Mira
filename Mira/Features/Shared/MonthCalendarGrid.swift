@@ -231,7 +231,9 @@ struct MonthCalendarGrid: View {
                 guard availableHeight >= spanChipHeight else { return 0 }
                 if fitsAvailableHeight && dayItems[column].count + tentativesForDay(days[column]).count > 1
                     && availableHeight < spanLaneHeight + 11 { return 0 }
-                return isShortRow || leavesRoomForHoliday ? 1 : 2
+                let fitsPair = preferredHeight != nil && !fitsAvailableHeight
+                    && cellHeight - rokuyoHeight >= 82 && dayItems[column].count == 2
+                return leavesRoomForHoliday || (isShortRow && !fitsPair) ? 1 : 2
             }
         }
         let layout = MonthCalendarWeekSpanLayout(days: days, items: items, laneLimits: laneLimits(clearsHoliday: false), calendar: calendar)
@@ -338,10 +340,11 @@ struct MonthCalendarGrid: View {
         } else {
             isCompact ? (holiday == nil || reservedLanes > 0 ? 1 : 0) : (holiday == nil && !clearsHoliday ? 2 : 1)
         }
-        let fitsTentativePair = preferredHeight != nil && agendaPreviewHeight >= 82 && entryCount == 2
-        let canReplaceOverflowWithTentative = !fitsAvailableHeight && (!isCompact || fitsTentativePair) && holiday == nil
-            && dayItems.count <= 1 && entryCount == visibleItemLimit + 1
-        let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
+        let fitsPair = preferredHeight != nil && agendaPreviewHeight >= 82 && entryCount == 2
+        let fitsExtraTentative = !isCompact && dayItems.count <= 1
+        let showLastEntry = !fitsAvailableHeight && holiday == nil && entryCount == visibleItemLimit + 1
+            && (fitsPair || fitsExtraTentative)
+        let entryLimit = visibleItemLimit + (showLastEntry ? 1 : 0)
         let preview = spanLayout?.previewCounts(at: column, items: dayItems, tentatives: tentatives.count, limit: entryLimit)
             ?? Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
         let visibleEvents = dayItems.filter { spanLayout?.spanningIDs.contains($0.id) != true }.prefix(preview.events)
