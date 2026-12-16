@@ -97,11 +97,18 @@ struct SelectedDayPanel: View {
             .minimumScaleFactor(0.75)
             HStack(spacing: 8) {
                 if count == 0 {
-                    Text(workIntervals.isEmpty ? "予定なし" : "仕事")
-                        .font(.subheadline.bold())
+                    if workIntervals.isEmpty {
+                        Text("予定なし")
+                            .font(.subheadline.bold())
+                            .accessibilityIdentifier("inlineDayEmpty")
+                    } else {
+                        Text("仕事").font(.subheadline.bold())
+                    }
                     Text(workIntervals.isEmpty ? "ゆっくり過ごせる一日です" : workIntervals.map(workTime).joined(separator: "、"))
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(palette.secondaryText)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 } else {
                     agenda
@@ -112,7 +119,7 @@ struct SelectedDayPanel: View {
                     }
                 }
             }
-            .frame(height: 44)
+            .frame(height: minimumRowHeight)
             timelineBar(slot: style == .lake ? longestOpening : nil)
         }
         .padding(.horizontal, 20)
@@ -183,6 +190,7 @@ struct SelectedDayPanel: View {
                 .contentMargins(.bottom, tentatives.isEmpty && items.count > displayOptions.agendaHeight
                     ? max(0, viewport.size.height - lastRowHeight) : 0, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(concept == nil ? .automatic : .hidden)
                 .clipped()
                 .accessibilityIdentifier("selectedDayEventScroll")
             }
@@ -192,7 +200,7 @@ struct SelectedDayPanel: View {
 
     @ViewBuilder
     private var agendaRows: some View {
-        if tentatives.isEmpty {
+        if tentatives.isEmpty || concept != nil {
             eventRows
         } else {
             VStack(alignment: .leading, spacing: rowSpacing) {
@@ -297,10 +305,11 @@ struct SelectedDayPanel: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.title).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(palette.primaryText)
-                                .lineLimit(item.kind == .confirmed && !item.countsAgainstWhitespace ? displayOptions.memoLines : nil)
+                                .lineLimit(concept != nil ? 1 : (item.kind == .confirmed && !item.countsAgainstWhitespace ? displayOptions.memoLines : nil))
                             Text(displayOptions.timeDescription(for: item) + duration(for: item))
                                 .font(.caption)
                                 .foregroundStyle(palette.secondaryText)
+                                .lineLimit(concept != nil ? 1 : nil)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
@@ -323,8 +332,16 @@ struct SelectedDayPanel: View {
                     if let height { lastRowHeight = height }
                 }
             }
+            if concept != nil {
+                ForEach(tentatives) { entry in
+                    CalendarTentativeChip(
+                        entry: entry, palette: palette, isPinned: true,
+                        showsDeadlinePrompt: entry.isOverdue(at: referenceDate)
+                    ) { onSelectTentative(entry) }
+                }
+            }
         }
-        .scrollTargetLayout(isEnabled: tentatives.isEmpty)
+        .scrollTargetLayout(isEnabled: tentatives.isEmpty || concept != nil)
     }
 
     private func workTime(_ interval: DateInterval) -> String {

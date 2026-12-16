@@ -64,6 +64,7 @@ struct HomeView: View {
     @State private var showGoalDetails = false
     @State private var suggestedDay: Date?
     @State private var topFadeAmount: CGFloat = 0
+    @State private var calendarPosition = ScrollPosition(edge: .top)
     @State private var concept = HomeConcept.launchSelection
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private let scrollFadeHeight = MiraLayout.Home.scrollFadeHeight
@@ -73,7 +74,9 @@ struct HomeView: View {
     }
 
     private var activeConcept: HomeConcept? {
-        supportsConcepts ? concept : nil
+        guard supportsConcepts else { return nil }
+        if let concept { return concept }
+        return store.calendarDisplayOptions.agendaPresentation == .pinned ? .standard : nil
     }
 
     private var friendRecipient: ImportantPersonEntity? {
@@ -86,7 +89,7 @@ struct HomeView: View {
 
     private var agendaDate: Date? {
         guard !isFriendView else { return nil }
-        return store.calendarDisplayOptions.alwaysShowsAgenda ? store.selectedDate : openedDate
+        return store.calendarDisplayOptions.agendaPresentation == .always ? store.selectedDate : openedDate
     }
 
     var body: some View {
@@ -95,7 +98,7 @@ struct HomeView: View {
             if let activeConcept {
                 conceptHome(activeConcept)
             } else {
-                standardHome
+                overlayHome
             }
         }
         .miraScreenBackground(palette)
@@ -184,7 +187,7 @@ struct HomeView: View {
         }
     }
 
-    private var standardHome: some View {
+    private var overlayHome: some View {
         GeometryReader { viewport in
             calendarScroll
                 .overlay(alignment: .bottom) {
@@ -208,7 +211,8 @@ struct HomeView: View {
                 style: style, palette: palette, month: store.selectedMonth,
                 vertical: vertical, changeMonth: changeMonth, today: {
                     openDay(store.now)
-                }
+                    calendarPosition.scrollTo(edge: .top)
+                }, standardHeading: { monthHeading }
             ) {
                 goalMeter(nudge: store.currentMonthNudge)
                     .padding(.trailing, 6)
@@ -220,22 +224,31 @@ struct HomeView: View {
             })
             GeometryReader { proxy in
                 ScrollView {
-                    VStack(spacing: MiraSpacing.lg) {
+                    VStack(spacing: 0) {
                         monthGrid(height: proxy.size.height)
-                        VStack(spacing: MiraSpacing.lg) {
-                            whitespaceSummary
-                            nextStepCard
-                            progressSummary
-                        }
-                        .padding(.horizontal, screenInset)
-                        .padding(.bottom, MiraSpacing.lg)
+                        homeSummary
                     }
                 }
+                .scrollPosition($calendarPosition)
+                .onChange(of: store.selectedMonth) { calendarPosition.scrollTo(edge: .top) }
                 .accessibilityIdentifier("homeScroll")
             }
             dayPanel(for: store.selectedDate)
         }
-        .background(style.paper(palette).ignoresSafeArea())
+        .background {
+            if style != .standard { style.paper(palette).ignoresSafeArea() }
+        }
+    }
+
+    private var homeSummary: some View {
+        VStack(spacing: MiraSpacing.lg) {
+            whitespaceSummary
+            nextStepCard
+            progressSummary
+        }
+        .padding(.horizontal, screenInset)
+        .padding(.vertical, MiraSpacing.lg)
+        .background { palette.homeSummaryGradient }
     }
 
     private var calendarScroll: some View {
@@ -259,14 +272,7 @@ struct HomeView: View {
                     }
 
                     if !isFriendView {
-                        VStack(spacing: MiraSpacing.lg) {
-                            whitespaceSummary
-                            nextStepCard
-                            progressSummary
-                        }
-                        .padding(.horizontal, screenInset)
-                        .padding(.vertical, MiraSpacing.lg)
-                        .background { summaryGradient }
+                        homeSummary
                     }
                 }
                 .padding(.bottom, isFriendView ? MiraSpacing.lg : 0)
@@ -310,7 +316,7 @@ struct HomeView: View {
             ),
             items: store.items,
             palette: palette,
-            concept: activeConcept,
+            concept: activeConcept == .standard ? nil : activeConcept,
             preferredHeight: height,
             weekStartDay: store.weekStartDay,
             whitespaceMeterDirection: store.whitespaceMeterDirection,
@@ -346,7 +352,7 @@ struct HomeView: View {
             items: items,
             palette: palette,
             onAdd: { store.presentedEventForm = store.calendarDisplayOptions.newEventDraft(on: date) },
-            onClose: store.calendarDisplayOptions.alwaysShowsAgenda ? nil : closeDay,
+            onClose: store.calendarDisplayOptions.agendaPresentation == .always ? nil : closeDay,
             onOpenTimeline: { selectedDayDestination = DayTimelineDestination(date: date) },
             onSelectItem: { selectedItem = $0 },
             workIntervals: store.workDayResolver.intervals(on: date, rules: store.fetchBaseRules()),
@@ -514,9 +520,10 @@ struct HomeView: View {
     private var monthHeading: some View {
         let showsTentative = !isFriendView && store.currentMonthHasTentativeGoals
         let eventCount = monthItems.filter { $0.kind == .confirmed }.count
-        return VStack(spacing: 2) {
+        let pinned = activeConcept == .standard
+        return VStack(alignment: pinned ? .leading : .center, spacing: pinned ? 6 : 2) {
             Text(store.selectedMonth.japaneseMonthTitle)
-                .font(.system(.title2, design: .serif, weight: .medium))
+                .font(.system(pinned ? .title : .title2, design: .serif, weight: .medium))
             HStack(spacing: MiraSpacing.xs) {
                 Text("\(eventCount)件の予定")
                     .foregroundStyle(palette.secondaryText)
@@ -528,6 +535,8 @@ struct HomeView: View {
             }
             .font(.caption)
         }
+        .lineLimit(pinned ? 1 : nil)
+        .minimumScaleFactor(0.7)
         .foregroundStyle(palette.primaryText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(store.selectedMonth.japaneseMonthTitle)、\(eventCount)件の予定" + (showsTentative ? "、仮の余白" : ""))
@@ -702,7 +711,7 @@ struct HomeView: View {
             }
             #endif
         } label: {
-            if activeConcept == nil {
+            if concept == nil || !supportsConcepts {
                 MiraToolbarAddIcon(palette: palette)
             } else {
                 Image(systemName: "ellipsis")
@@ -711,7 +720,7 @@ struct HomeView: View {
                     .frame(width: 44, height: 44)
             }
         }
-        .accessibilityLabel(activeConcept == nil ? "追加メニュー" : "ホームメニュー")
+        .accessibilityLabel(concept == nil || !supportsConcepts ? "追加メニュー" : "ホームメニュー")
     }
 
     private func changeMonth(by offset: Int) {

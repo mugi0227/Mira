@@ -48,7 +48,16 @@ struct CalendarDisplayOptions: Codable, Equatable {
     var textWeight: TextWeight = .standard
     var textSize: TextSize = .medium
     var pagesVertically = false
-    var alwaysShowsAgenda = false
+    enum AgendaPresentation: String, Codable {
+        case pinned, onTap, always
+    }
+
+    private var agendaPreference: AgendaPresentation?
+    private var alwaysShowsAgenda = false
+    var agendaPresentation: AgendaPresentation {
+        get { agendaPreference ?? (alwaysShowsAgenda ? .always : .pinned) }
+        set { agendaPreference = newValue }
+    }
     var agendaHeight = 4
     var memoLines = 1
     var uses24HourTime = true

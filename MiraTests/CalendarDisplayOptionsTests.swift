@@ -2,6 +2,23 @@ import XCTest
 @testable import Mira
 
 final class CalendarDisplayOptionsTests: XCTestCase {
+    func testAgendaDefaultsToPinnedAndPreservesSavedModes() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        defer { defaults.removeObject(forKey: CalendarDisplayOptions.storageKey) }
+        var options = CalendarDisplayOptions.load(from: defaults)
+        XCTAssertEqual(options.agendaPresentation, .pinned)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(options)) as? [String: Any])
+        legacy["alwaysShowsAgenda"] = true
+        defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: CalendarDisplayOptions.storageKey)
+        options = CalendarDisplayOptions.load(from: defaults)
+        XCTAssertEqual(options.agendaPresentation, .always)
+        for mode in [CalendarDisplayOptions.AgendaPresentation.onTap, .pinned, .always] {
+            options.agendaPresentation = mode
+            options.save(to: defaults)
+            XCTAssertEqual(CalendarDisplayOptions.load(from: defaults).agendaPresentation, mode)
+        }
+    }
+
     @MainActor
     func testMonthPreviewGivesRealEventsFirstClaimOnEverySlot() {
         let dense = MonthCalendarGrid.previewCounts(events: 2, tentatives: 1, limit: 2)

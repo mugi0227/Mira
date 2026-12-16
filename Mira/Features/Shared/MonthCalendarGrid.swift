@@ -73,11 +73,12 @@ struct MonthCalendarGrid: View {
             gridLine.frame(height: Metrics.dividerThickness)
 
             let days = cells
-            let cellHeight = rowHeight(dayCount: days.count)
+            let baseHeight = rowHeight(dayCount: days.count)
             ForEach(0..<(days.count / 7), id: \.self) { week in
                 let weekDays = Array(days[week * 7..<week * 7 + 7])
                 let weekItems = weekDays.map(itemsForDay)
                 let weekHolidays = weekDays.map(publicHoliday)
+                let cellHeight = weekHeight(baseHeight, days: weekDays, items: weekItems)
                 let spans = privacyMode || concept == .lake ? nil : weekSpanLayout(
                     days: weekDays, dayItems: weekItems, holidays: weekHolidays, cellHeight: cellHeight
                 )
@@ -154,15 +155,24 @@ struct MonthCalendarGrid: View {
         .accessibilityIdentifier("friendBusyDayPanel")
     }
 
+    private func weekHeight(_ base: CGFloat, days: [Date], items: [[CalendarItemSnapshot]]) -> CGFloat {
+        let regular = Metrics.regularRowHeight + rokuyoHeight
+        guard preferredHeight != nil, !fitsAvailableHeight, concept == nil, base < regular else { return base }
+        let needsThirdLine = days.indices.contains {
+            items[$0].count + tentativesForDay(days[$0]).count >= 3
+        }
+        return needsThirdLine ? regular : base
+    }
+
     private func rowHeight(dayCount: Int) -> CGFloat {
         let hasPairedPreviews = privacyMode && friendLevel == .titles
         // Each time/title pair can use three fixed-size lines, without
         // reducing the original two or three previews to make room.
         let pairedRowHeight = CGFloat(friendTitlePreviewLimit) * Metrics.friendTitlePreviewHeight + Metrics.friendTitleRowChrome
         let regular = (hasPairedPreviews ? pairedRowHeight : Metrics.rowHeight(dayCount: dayCount)) + rokuyoHeight
-        if let concept, let preferredHeight {
+        if !fitsAvailableHeight, let preferredHeight {
             let available = (preferredHeight - weekdayHeight - Metrics.dividerThickness) / CGFloat(dayCount / 7)
-            return max((concept == .journal ? 82 : 80) + rokuyoHeight, available)
+            return max((concept == .lake ? 80 : 82) + rokuyoHeight, available)
         }
         guard fitsAvailableHeight, let preferredHeight else { return regular }
         let chrome = weekdayHeight + Metrics.dividerThickness
@@ -219,9 +229,11 @@ struct MonthCalendarGrid: View {
                 let leavesRoomForHoliday = clearsHoliday || holidayColumns.contains(column)
                 let availableHeight = cellHeight - headerHeight - (leavesRoomForHoliday ? holidayHeaderHeight : 0)
                 guard availableHeight >= spanChipHeight else { return 0 }
-                if fitsAvailableHeight && dayItems[column].count + tentativesForDay(days[column]).count > 1
-                    && availableHeight < spanLaneHeight + 11 { return 0 }
-                return isShortRow || leavesRoomForHoliday ? 1 : 2
+                let entryCount = dayItems[column].count + tentativesForDay(days[column]).count
+                if fitsAvailableHeight && entryCount > 1 && availableHeight < spanLaneHeight + 11 { return 0 }
+                let fitsPair = preferredHeight != nil && !fitsAvailableHeight
+                    && cellHeight - rokuyoHeight >= 82 && entryCount == 2
+                return leavesRoomForHoliday || (isShortRow && !fitsPair) ? 1 : 2
             }
         }
         let layout = MonthCalendarWeekSpanLayout(days: days, items: items, laneLimits: laneLimits(clearsHoliday: false), calendar: calendar)
@@ -328,14 +340,18 @@ struct MonthCalendarGrid: View {
         } else {
             isCompact ? (holiday == nil || reservedLanes > 0 ? 1 : 0) : (holiday == nil && !clearsHoliday ? 2 : 1)
         }
-        let canReplaceOverflowWithTentative = !fitsAvailableHeight && !isCompact && holiday == nil
-            && dayItems.count <= 1 && entryCount == visibleItemLimit + 1
-        let entryLimit = visibleItemLimit + (canReplaceOverflowWithTentative ? 1 : 0)
+        let fitsPair = preferredHeight != nil && agendaPreviewHeight >= 82 && entryCount == 2
+        let fitsExtraTentative = !isCompact && dayItems.count <= 1 && reservedLanes < 2
+        let showLastEntry = !fitsAvailableHeight && holiday == nil && entryCount == visibleItemLimit + 1
+            && (fitsPair || fitsExtraTentative)
+        let entryLimit = visibleItemLimit + (showLastEntry ? 1 : 0)
         let preview = spanLayout?.previewCounts(at: column, items: dayItems, tentatives: tentatives.count, limit: entryLimit)
             ?? Self.previewCounts(events: dayItems.count, tentatives: tentatives.count, limit: entryLimit)
         let visibleEvents = dayItems.filter { spanLayout?.spanningIDs.contains($0.id) != true }.prefix(preview.events)
         let visibleTentatives = tentatives.prefix(preview.tentatives)
         let hiddenCount = preview.hidden
+        // A continuing bar can occupy lane two after the bar above it ends.
+        let fillsFirstLane = reservedLanes == 2 && preview.events + preview.tentatives == 1
         let highlight = RoundedRectangle(cornerRadius: concept == nil ? 5 : 12, style: .continuous)
         let dateFontSize: CGFloat = fitsAvailableHeight ? 11 : Metrics.dateFontSize
         let ringDiameter: CGFloat = fitsAvailableHeight ? 21 : 32
@@ -459,7 +475,7 @@ struct MonthCalendarGrid: View {
                         }
                     }
                 } else {
-                    if reservedLanes > 0 {
+                    if reservedLanes > 0 && !fillsFirstLane {
                         Color.clear.frame(height: CGFloat(reservedLanes) * spanLaneHeight - Metrics.agendaSpacing)
                     }
 
@@ -490,6 +506,9 @@ struct MonthCalendarGrid: View {
                         }
                     }
 
+                    if fillsFirstLane {
+                        Color.clear.frame(height: spanChipHeight)
+                    }
                     if hiddenCount > 0 {
                         Button {
                             select(date)

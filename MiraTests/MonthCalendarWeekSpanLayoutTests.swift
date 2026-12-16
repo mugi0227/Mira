@@ -49,6 +49,18 @@ final class MonthCalendarWeekSpanLayoutTests: XCTestCase {
         XCTAssertEqual(result.reservedLanes(at: 2), 2)
     }
 
+    func testSingleUsesFirstLaneAboveContinuingSecondLaneSpan() {
+        let first = TestFixtures.event(day: 1, hour: 0, duration: 48)
+        let continuing = TestFixtures.event(day: 2, hour: 0, duration: 48)
+        let single = TestFixtures.event(day: 3)
+        let result = layout([first, continuing, single], limits: Array(repeating: 2, count: 7))
+
+        XCTAssertEqual(result.reservedLanes(at: 3), 2)
+        let preview = result.previewCounts(at: 3, items: [continuing, single], tentatives: 0, limit: 2)
+        XCTAssertEqual(preview.events, 1)
+        XCTAssertEqual(preview.hidden, 0)
+    }
+
     func testOverflowIncludesHiddenSpansSinglesAndTentativesButNotRenderedBars() {
         let first = TestFixtures.event(day: 1, hour: 0, duration: 48)
         let hiddenSpan = TestFixtures.event(day: 2, hour: 0, duration: 48)
