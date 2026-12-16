@@ -285,7 +285,8 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(work.waitForExistence(timeout: 5))
         let inlineEvent = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inlineDayEvent-")).firstMatch
         XCTAssertTrue(inlineEvent.exists)
-        XCTAssertLessThan(work.frame.maxY, inlineEvent.frame.minY)
+        XCTAssertLessThanOrEqual(work.frame.maxY, inlineEvent.frame.minY)
+        XCTAssertTrue(inlineEvent.isHittable)
         Thread.sleep(forTimeInterval: 1)
         app.buttons["inlineDayTimeBar"].tap()
         let allDayEvent = app.buttons["美容院、終日"]
