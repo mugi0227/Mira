@@ -139,10 +139,15 @@ enum HoldMessage {
         sent: [CandidateSlotSnapshot],
         now: Date
     ) -> String {
-        // Compare what the text shows: a new length alone must not read as
-        // withdrawing a date and offering the same one again.
+        // Compare what the text tells the other person. A new length, or settling
+        // "evening" on 19:00, must not read as withdrawing and re-offering a date.
         func isOffered(_ slot: CandidateSlotSnapshot, in list: [CandidateSlotSnapshot]) -> Bool {
-            list.contains { lines([$0]) == lines([slot]) }
+            list.contains { other in
+                if lines([other]) == lines([slot]) { return true }
+                return (other.exactTimeKnown == false || slot.exactTimeKnown == false)
+                    && other.displayTimeBand == slot.displayTimeBand
+                    && Calendar.mira.isDate(other.startDate, inSameDayAs: slot.startDate)
+            }
         }
         let held = candidates.filter { $0.status == .held }
         let taken = sent.filter { $0.endDate > now && !isOffered($0, in: held) }

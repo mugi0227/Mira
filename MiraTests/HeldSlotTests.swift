@@ -200,6 +200,24 @@ final class HeldSlotTests: XCTestCase {
         XCTAssertFalse(dropped.contains("代わりに"))
     }
 
+    func testSettlingTheStartTimeDoesNotWithdrawTheSameDate() {
+        let now = TestFixtures.date(day: 1)
+        var evening = candidate(day: 10, from: 19, to: 21, band: .evening)
+        evening.exactTimeKnown = false
+        for hour in [19, 20] {
+            let settled = candidate(day: 10, from: hour, to: hour + 2, band: .evening)
+            let text = HoldMessage.next(title: "映画", candidates: [settled], sent: [evening], now: now)
+            XCTAssertFalse(text.contains("難しく"))
+            XCTAssertTrue(text.contains(HoldMessage.lines([settled])))
+        }
+        // Another part of the day, or another exact time, is a real change.
+        let morning = candidate(day: 10, from: 9, to: 11, band: .morning)
+        XCTAssertTrue(HoldMessage.next(title: "映画", candidates: [morning], sent: [evening], now: now).contains("難しく"))
+        let seven = candidate(day: 10, from: 19, to: 21, band: .evening)
+        let eight = candidate(day: 10, from: 20, to: 22, band: .evening)
+        XCTAssertTrue(HoldMessage.next(title: "映画", candidates: [eight], sent: [seven], now: now).contains("難しく"))
+    }
+
     func testOpenDatesAvoidHoldsWhoseBandHasAnotherName() throws {
         let store = try makeStore()
         let day = Calendar.mira.startOfDay(for: TestFixtures.date(day: 12))
