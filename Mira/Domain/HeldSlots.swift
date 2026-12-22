@@ -141,13 +141,18 @@ enum HoldMessage {
     ) -> String {
         // Compare what the text tells the other person. A new length, or settling
         // "evening" on 19:00, must not read as withdrawing and re-offering a date.
+        // Settled times are filed under 朝/昼/夜, so 午後 → 14:00 is matched by hour.
+        func covers(_ loose: CandidateSlotSnapshot, _ slot: CandidateSlotSnapshot) -> Bool {
+            guard loose.exactTimeKnown == false,
+                  Calendar.mira.isDate(loose.startDate, inSameDayAs: slot.startDate) else { return false }
+            let band = loose.displayTimeBand
+            if band == slot.displayTimeBand { return true }
+            let hour = Calendar.mira.component(.hour, from: slot.startDate)
+            return slot.exactTimeKnown != false
+                && (band.representativeStartHour..<band.representativeEndHour).contains(hour)
+        }
         func isOffered(_ slot: CandidateSlotSnapshot, in list: [CandidateSlotSnapshot]) -> Bool {
-            list.contains { other in
-                if lines([other]) == lines([slot]) { return true }
-                return (other.exactTimeKnown == false || slot.exactTimeKnown == false)
-                    && other.displayTimeBand == slot.displayTimeBand
-                    && Calendar.mira.isDate(other.startDate, inSameDayAs: slot.startDate)
-            }
+            list.contains { lines([$0]) == lines([slot]) || covers($0, slot) || covers(slot, $0) }
         }
         let held = candidates.filter { $0.status == .held }
         let taken = sent.filter { $0.endDate > now && !isOffered($0, in: held) }

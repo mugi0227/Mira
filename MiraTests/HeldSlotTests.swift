@@ -210,6 +210,11 @@ final class HeldSlotTests: XCTestCase {
             XCTAssertFalse(text.contains("難しく"))
             XCTAssertTrue(text.contains(HoldMessage.lines([settled])))
         }
+        // A settled time is filed under 昼 even when 午後 was offered.
+        var afternoon = candidate(day: 10, from: 13, to: 18, band: .secondHalf)
+        afternoon.exactTimeKnown = false
+        let two = candidate(day: 10, from: 14, to: 18, band: .midday)
+        XCTAssertFalse(HoldMessage.next(title: "映画", candidates: [two], sent: [afternoon], now: now).contains("難しく"))
         // Another part of the day, or another exact time, is a real change.
         let morning = candidate(day: 10, from: 9, to: 11, band: .morning)
         XCTAssertTrue(HoldMessage.next(title: "映画", candidates: [morning], sent: [evening], now: now).contains("難しく"))
