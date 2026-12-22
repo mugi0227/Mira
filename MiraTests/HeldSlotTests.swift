@@ -215,6 +215,13 @@ final class HeldSlotTests: XCTestCase {
         afternoon.exactTimeKnown = false
         let two = candidate(day: 10, from: 14, to: 18, band: .midday)
         XCTAssertFalse(HoldMessage.next(title: "映画", candidates: [two], sent: [afternoon], now: now).contains("難しく"))
+        // Loosening a sent time keeps it only while that time is still held.
+        let five = candidate(day: 10, from: 17, to: 19, band: .evening)
+        let loosened = HoldMessage.next(title: "映画", candidates: [evening], sent: [five], now: now)
+        XCTAssertTrue(loosened.contains("難しく"))
+        XCTAssertTrue(loosened.contains(HoldMessage.lines([five])))
+        let nineteen = candidate(day: 10, from: 19, to: 21, band: .evening)
+        XCTAssertFalse(HoldMessage.next(title: "映画", candidates: [evening], sent: [nineteen], now: now).contains("難しく"))
         // Another part of the day, or another exact time, is a real change.
         let morning = candidate(day: 10, from: 9, to: 11, band: .morning)
         XCTAssertTrue(HoldMessage.next(title: "映画", candidates: [morning], sent: [evening], now: now).contains("難しく"))

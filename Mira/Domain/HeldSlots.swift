@@ -141,25 +141,26 @@ enum HoldMessage {
     ) -> String {
         // Compare what the text tells the other person. A new length, or settling
         // "evening" on 19:00, must not read as withdrawing and re-offering a date.
-        // Settled times are filed under 朝/昼/夜, so 午後 → 14:00 is matched by hour.
-        func covers(_ loose: CandidateSlotSnapshot, _ slot: CandidateSlotSnapshot) -> Bool {
-            guard loose.exactTimeKnown == false,
-                  Calendar.mira.isDate(loose.startDate, inSameDayAs: slot.startDate) else { return false }
-            let band = loose.displayTimeBand
-            if band == slot.displayTimeBand { return true }
+        func keeps(_ offer: CandidateSlotSnapshot, with slot: CandidateSlotSnapshot) -> Bool {
+            if lines([offer]) == lines([slot]) { return true }
+            guard Calendar.mira.isDate(offer.startDate, inSameDayAs: slot.startDate) else { return false }
+            if offer.exactTimeKnown != false {
+                // An offered time only survives a looser date that really holds it.
+                return slot.exactTimeKnown == false
+                    && slot.startDate <= offer.startDate && offer.startDate < slot.endDate
+            }
+            // Settled times are filed under 朝/昼/夜, so 午後 → 14:00 is matched by hour.
+            let band = offer.displayTimeBand
             let hour = Calendar.mira.component(.hour, from: slot.startDate)
-            return slot.exactTimeKnown != false
-                && (band.representativeStartHour..<band.representativeEndHour).contains(hour)
-        }
-        func isOffered(_ slot: CandidateSlotSnapshot, in list: [CandidateSlotSnapshot]) -> Bool {
-            list.contains { lines([$0]) == lines([slot]) || covers($0, slot) || covers(slot, $0) }
+            return band == slot.displayTimeBand || (slot.exactTimeKnown != false
+                && (band.representativeStartHour..<band.representativeEndHour).contains(hour))
         }
         let held = candidates.filter { $0.status == .held }
-        let taken = sent.filter { $0.endDate > now && !isOffered($0, in: held) }
+        let taken = sent.filter { offer in offer.endDate > now && !held.contains { keeps(offer, with: $0) } }
         if !taken.isEmpty {
             return replacement(title: title, taken: taken,
-                added: held.filter { !isOffered($0, in: sent) },
-                remaining: held.filter { isOffered($0, in: sent) })
+                added: held.filter { slot in !sent.contains { keeps($0, with: slot) } },
+                remaining: held.filter { slot in sent.contains { keeps($0, with: slot) } })
         }
         return held.isEmpty ? "候補日はこれから探します。" : DemoSeeder.message(title: title, candidates: held)
     }
