@@ -45,6 +45,8 @@ final class MiraStore {
     @ObservationIgnored var chatHistoryRestored = false
     var selfTimeLog = SelfTimeLog()
     var hasUnreadMiraSuggestion = false
+    /// Chat cards carry their own undo, so floating banners stay out of the way there.
+    var isChatVisible = false
     var trendSuggestionsEnabled = true
     @ObservationIgnored var selfTimeLogLoaded = false
     @ObservationIgnored var lastWidgetSignature: Int?
@@ -79,6 +81,8 @@ final class MiraStore {
     var isSyncingCalendar = false
     var persistenceIssue: String?
     var undoEntry: CalendarUndoEntry?
+    /// Plans that lost a held date to the most recently added event.
+    var recentlyDisplacedTitles: [String] = []
     var isEmergencyStorage = false
     var savedDrafts: [SavedMiraDraft] = []
     var presentedEventForm: ManualEventDraft?

@@ -22,9 +22,7 @@ extension MiraStore {
             inferredFields: []
         )
 
-        let held = adjustments
-            .filter { $0.status == .draft || $0.status == .waiting }
-            .flatMap(\.candidates)
+        let held = heldCandidates(caseID: draft.conversationCaseID)
         let recommendations = schedulingRecommendationEngine.recommendations(
             title: event.title,
             dateRange: DateInterval(start: start, end: end),

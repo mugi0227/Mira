@@ -121,7 +121,7 @@ final class SelfTimeChatUITests: XCTestCase {
     }
 
     func testWeeklyReviewSatisfactionIsOneTap() throws {
-        openTab("マイ余白")
+        openTab("余白")
         let card = app.descendants(matching: .any)["weeklyReviewCard"]
         require(card, "weekly review card")
         let good = app.buttons["satisfaction-3"]
@@ -158,7 +158,7 @@ final class SelfTimeChatUITests: XCTestCase {
         let gap = panel.frame.minY - progress.frame.maxY
         XCTAssertGreaterThanOrEqual(gap, 0)
         XCTAssertLessThanOrEqual(gap, 48, "Home should not scroll into unused space above Mira")
-        let tabGap = app.buttons["ホーム"].frame.minY - companion.frame.minY
+        let tabGap = app.tabBars.buttons["カレンダー"].frame.minY - companion.frame.minY
         XCTAssertLessThanOrEqual(abs(tabGap), 2, "Chat should share the tab row")
     }
 
@@ -203,14 +203,14 @@ final class SelfTimeChatUITests: XCTestCase {
     }
 
     func testMarginsScrollEndsNearTabs() {
-        openTab("マイ余白")
+        openTab("余白")
         let margins = app.scrollViews.firstMatch
         for _ in 0..<5 { margins.swipeUp(velocity: .fast) }
 
         let lastMonth = app.buttons["12月"]
         require(lastMonth, "last month shortcut")
         captureScrollState("margins-scroll-end")
-        let gap = app.buttons["マイ余白"].frame.minY - lastMonth.frame.maxY
+        let gap = app.tabBars.buttons["余白"].frame.minY - lastMonth.frame.maxY
         XCTAssertGreaterThan(gap, 0)
         XCTAssertLessThan(gap, 75, "Margins should not scroll an extra tab bar's height")
     }

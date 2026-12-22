@@ -356,10 +356,11 @@ extension MiraStore {
     func schedulingDraftConflicts() -> [String] {
         guard let draft = activeSchedulingDraft else { return [] }
         let ownAdjustment = conversationCase(id: draft.conversationCaseID)?.state.relatedAdjustmentID
+        let held = heldCandidates(excluding: ownAdjustment, caseID: draft.conversationCaseID)
         return Array(Set(draft.selectedRecommendations.flatMap { recommendation in
             let candidate = candidateSnapshot(from: recommendation, draft: draft)
             return ConflictEngine(calendar: .mira, workDays: workDayResolver).conflicts(candidate: candidate,
-                events: items, otherCandidates: heldCandidates(excluding: ownAdjustment), baseRules: fetchBaseRules())
+                events: items, otherCandidates: held, baseRules: fetchBaseRules())
         })).sorted()
     }
 
@@ -415,9 +416,13 @@ extension MiraStore {
                   let existing = adjustments.first(where: { $0.id == adjustmentID }) {
             existing.title = draft.title
             existing.contactName = draft.person
+            existing.rememberSentOffer()
             existing.status = .draft
             existing.candidates = candidates
-            existing.generatedMessage = message
+            existing.refreshMessage(now: now)
+            if existing.responseDeadline.map({ $0 <= now }) ?? true {
+                existing.responseDeadline = HoldDeadline.suggested(for: candidates, now: now)
+            }
             if let caseEntity {
                 caseEntity.kind = .adjustment
                 caseEntity.status = .active
@@ -432,6 +437,7 @@ extension MiraStore {
             let entity = AdjustmentEntity(
                 title: draft.title,
                 contactName: draft.person,
+                responseDeadline: HoldDeadline.suggested(for: candidates, now: now),
                 status: .draft,
                 candidates: candidates,
                 generatedMessage: message,
@@ -933,9 +939,7 @@ extension MiraStore {
         preserveManualSelection: Bool
     ) -> SchedulingDraft {
         var value = draft
-        let held = adjustments
-            .filter { $0.status == .draft || $0.status == .waiting }
-            .flatMap(\.candidates)
+        let held = heldCandidates(caseID: draft.conversationCaseID)
         let range = DateInterval(start: draft.dateRangeStart, end: draft.dateRangeEnd)
         let candidates = schedulingRecommendationEngine.recommendations(
             title: draft.title,

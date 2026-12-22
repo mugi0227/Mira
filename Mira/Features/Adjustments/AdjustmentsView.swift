@@ -17,7 +17,7 @@ struct AdjustmentsView: View {
                     Text("会う日を、すっと決める")
                         .font(.title3.bold())
                         .foregroundStyle(palette.primaryText)
-                    Text("候補を送る → 返事待ち → 日程を確定")
+                    Text("日が重なっても大丈夫。先に決まった方を残します")
                         .font(.subheadline)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -41,8 +41,11 @@ struct AdjustmentsView: View {
             ScrollView {
                 LazyVStack(spacing: MiraSpacing.lg) {
                     if segment != .pending {
-                        if segment == .adjustments { manualSchedulingCard }
+                        if segment == .adjustments {
+                            ForEach(store.contestedHolds) { contestCard($0) }
+                        }
                         adjustmentList
+                        if segment == .adjustments { manualSchedulingCard }
                     } else {
                         MiraQuickInputBar(palette: palette, isFocused: $invitationInputFocused, mode: .invitation)
                         invitationList
@@ -89,6 +92,58 @@ struct AdjustmentsView: View {
         }
     }
 
+    private func contestCard(_ contest: ContestedHold) -> some View {
+        VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+            HStack {
+                Text("\(contest.startDate.japaneseShortDate) \(contest.band.title)")
+                    .font(.headline)
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Label("取り合い中", systemImage: "arrow.left.arrow.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.warning)
+            }
+            ForEach(contest.owners) { owner in
+                Button { showDetail(of: owner) } label: {
+                    HStack {
+                        Text(owner.ownerTitle)
+                            .foregroundStyle(palette.primaryText)
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                        Text(owner.isInvitation ? "検討中" : "調整中")
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryText)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, MiraSpacing.sm)
+                    .frame(minHeight: 44)
+                    .background(palette.adjustment.opacity(0.5), in: RoundedRectangle(cornerRadius: MiraRadius.small))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(MiraPressStyle())
+                .accessibilityIdentifier("contestedPlan")
+            }
+            Text("どちらかが決まると、もう片方からこの日を外して、代わりの日と文章を用意します。")
+                .font(.caption)
+                .foregroundStyle(palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .miraCard(palette, padding: MiraSpacing.md)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("contestedHoldCard")
+    }
+
+    private func showDetail(of slot: HeldSlot) {
+        if slot.isInvitation {
+            selectedInvitation = store.pendingInvitations.first { $0.id == slot.ownerID }
+        } else {
+            selectedAdjustment = store.adjustments.first { $0.id == slot.ownerID }
+        }
+    }
+
     private var manualSchedulingCard: some View {
         Button {
             store.startManualScheduling()
@@ -120,7 +175,11 @@ struct AdjustmentsView: View {
 
     @ViewBuilder
     private var adjustmentList: some View {
-        let active = store.adjustments.filter { segment.includes($0.status) }
+        let matching = store.adjustments.filter { segment.includes($0.status) }
+        // Plans that lost a date come first: someone may be waiting to hear.
+        let active = segment == .adjustments
+            ? matching.filter { !$0.displacedCandidates.isEmpty } + matching.filter { $0.displacedCandidates.isEmpty }
+            : matching
         if active.isEmpty {
             EmptyStateView(
                 symbol: "calendar.badge.plus",
@@ -136,6 +195,7 @@ struct AdjustmentsView: View {
                     AdjustmentRow(session: session, palette: palette)
                 }
                 .buttonStyle(MiraPressStyle())
+                .accessibilityIdentifier("adjustmentRow")
             }
         }
     }
@@ -210,7 +270,14 @@ private struct AdjustmentRow: View {
                             .foregroundStyle(palette.secondaryText)
                     }
                 }
-                nextAction
+                if session.status != .confirmed, let taken = session.displacedCandidates.first {
+                    Label("\(taken.startDate.japaneseShortDate)が外れました。代わりの日を選ぶ", systemImage: "arrow.left.arrow.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    nextAction
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -226,12 +293,9 @@ private struct AdjustmentRow: View {
         switch session.status {
         case .draft:
             VStack(alignment: .leading, spacing: 4) {
-                Label("候補を送る", systemImage: "paperplane.fill")
+                Label("次：候補を送る", systemImage: "paperplane.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.accent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(palette.accentSoft, in: Capsule())
                 if let deadline = session.responseDeadline {
                     Text("返事期限 \(deadline.japaneseShortDate)")
                         .font(.caption2)
@@ -243,9 +307,6 @@ private struct AdjustmentRow: View {
                 Label("返事待ち", systemImage: "clock")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.warning)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(palette.warning.opacity(0.12), in: Capsule())
                 Text("返事が来たら日程を確定")
                     .font(.caption2)
                     .foregroundStyle(palette.secondaryText)
@@ -282,6 +343,14 @@ private struct PendingInvitationRow: View {
     let invitation: PendingInvitationEntity
     let palette: MiraThemePalette
 
+    private var candidateSummary: String {
+        if let held = invitation.candidates.first(where: { $0.status == .held }) { return held.startDate.japaneseShortDate }
+        if let taken = invitation.candidates.first(where: { $0.displacedBy != nil }) {
+            return "\(taken.startDate.japaneseShortDate)は別の予定が入りました"
+        }
+        return invitation.candidates.first?.startDate.japaneseShortDate ?? "日付未定"
+    }
+
     var body: some View {
         HStack(spacing: MiraSpacing.sm) {
             ZStack {
@@ -296,7 +365,7 @@ private struct PendingInvitationRow: View {
                 Text(invitation.title)
                     .font(.headline)
                     .foregroundStyle(palette.primaryText)
-                Text(invitation.candidates.first?.startDate.japaneseShortDate ?? "日付未定")
+                Text(candidateSummary)
                     .font(.caption)
                     .foregroundStyle(palette.secondaryText)
                 if let deadline = invitation.replyDeadline {

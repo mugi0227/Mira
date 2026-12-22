@@ -65,7 +65,7 @@ extension MiraStore {
             candidates = scheduler.relocationCandidates(
                 for: first,
                 month: event.startDate,
-                events: sourceItems.filter { $0.kind != .margin } + [event],
+                events: sourceItems.filter { $0.kind != .margin } + heldSlots.map(\.blockingItem) + [event],
                 otherMargins: otherMargins,
                 baseRules: fetchBaseRules(),
                 notBefore: now

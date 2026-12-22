@@ -325,6 +325,8 @@ struct CandidateSlotSnapshot: Identifiable, Codable, Hashable, Sendable {
     var exactTimeKnown: Bool?
     var isRecommended: Bool?
     var recommendationScore: Double?
+    /// Title of the event that took this date from another plan, until followed up.
+    var displacedBy: String? = nil
 
     init(
         id: UUID = UUID(),

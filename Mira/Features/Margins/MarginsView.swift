@@ -29,7 +29,7 @@ struct MarginsView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .miraScreenBackground(palette)
-        .navigationTitle("マイ余白")
+        .navigationTitle("余白")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

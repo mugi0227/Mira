@@ -23,7 +23,7 @@ final class MiraScreenshotUITests: XCTestCase {
         let heading = app.descendants(matching: .any)["homeMonthHeading"].firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
         XCTAssertEqual(heading.label, "2026年9月、11件の予定")
-        app.tabBars.buttons["マイ余白"].tap()
+        app.tabBars.buttons["余白"].tap()
         let place = app.buttons["おすすめ配置を更新"]
         XCTAssertTrue(place.waitForExistence(timeout: 5))
         place.tap()
@@ -36,7 +36,7 @@ final class MiraScreenshotUITests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [clearOfTabs], timeout: 5), .completed,
                        "Undo banner \(banner.frame) must clear native tabs \(tabs.frame)")
-        for title in ["ホーム", "調整", "マイ余白", "設定"] {
+        for title in ["カレンダー", "調整", "余白", "Mira"] {
             XCTAssertTrue(tabs.buttons[title].isHittable)
         }
         let toast = app.staticTexts["appToast"]
@@ -46,7 +46,7 @@ final class MiraScreenshotUITests: XCTestCase {
         app.buttons["取り消す"].tap()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: banner)
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
-        XCTAssertTrue(tabs.buttons["ホーム"].isHittable)
+        XCTAssertTrue(tabs.buttons["カレンダー"].isHittable)
         XCTAssertLessThanOrEqual(toast.frame.maxY, tabs.frame.minY - 12)
         XCTAssertEqual(toast.frame.midX, app.frame.midX, accuracy: 1)
         capture("toast-undone-soft-minimal")
@@ -74,7 +74,7 @@ final class MiraScreenshotUITests: XCTestCase {
             tap(app.buttons["余白を置いて始める"], in: app)
         }
 
-        _ = app.buttons["ホーム"].waitForExistence(timeout: 8)
+        _ = app.tabBars.buttons["カレンダー"].waitForExistence(timeout: 8)
         settle(1.0)
         capture("04-home-top")
         app.swipeUp()
@@ -128,14 +128,13 @@ final class MiraScreenshotUITests: XCTestCase {
                     capture("07e-chat-self-time-applied")
                 }
             }
-            tap(app.buttons["閉じる"], in: app)
         }
 
-        if tap(app.buttons["調整"], in: app) {
+        if tap(app.tabBars.buttons["調整"], in: app) {
             capture("10-adjustments")
         }
 
-        if tap(app.buttons["マイ余白"], in: app) {
+        if tap(app.tabBars.buttons["余白"], in: app) {
             capture("11-my-margins")
             let review = app.descendants(matching: .any)["weeklyReviewCard"]
             if review.waitForExistence(timeout: 3) {
@@ -158,7 +157,7 @@ final class MiraScreenshotUITests: XCTestCase {
             }
         }
 
-        guard tap(app.buttons["設定"], in: app) else { return }
+        app.openSettings()
         capture("13-settings")
         app.swipeUp()
         settle()
@@ -170,9 +169,13 @@ final class MiraScreenshotUITests: XCTestCase {
         let weekPicker = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "週の開始曜日")).firstMatch
         if tap(weekPicker, in: app), tap(app.buttons["日曜始まり"], in: app, timeout: 2) {
             capture("13c-settings-sunday-start")
-            if tap(app.buttons["ホーム"], in: app) {
+            app.openCalendar()
+            if app.buttons["homeSettingsButton"].exists {
                 capture("13d-home-sunday-start")
-                tap(app.buttons["設定"], in: app)
+                app.openSettings()
+                tap(app.buttons["calendarDisplaySettings"], in: app)
+                app.swipeUp()
+                app.swipeUp()
             }
             let restore = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "週の開始曜日")).firstMatch
             if tap(restore, in: app) { tap(app.buttons["月曜始まり"], in: app, timeout: 2) }
@@ -194,7 +197,8 @@ final class MiraScreenshotUITests: XCTestCase {
             let softMinimal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Soft Minimal")).firstMatch
             if tap(softMinimal, in: app) {
                 tap(app.navigationBars["スキン"].buttons.firstMatch, in: app)
-                if tap(app.buttons["ホーム"], in: app) {
+                app.openCalendar()
+                if app.buttons["homeSettingsButton"].exists {
                     capture("16-soft-minimal-home-top")
                     app.swipeUp()
                     settle()
@@ -202,7 +206,7 @@ final class MiraScreenshotUITests: XCTestCase {
                     app.swipeDown()
                     app.swipeDown()
                 }
-                tap(app.buttons["設定"], in: app)
+                app.openSettings()
             } else {
                 tap(app.navigationBars["スキン"].buttons.firstMatch, in: app)
             }

@@ -94,6 +94,7 @@ enum ChatProposalState: String, Codable, Hashable, Sendable {
     case pending
     case applied
     case dismissed
+    case undone
 }
 
 struct ChatEventProposal: Codable, Hashable, Sendable {

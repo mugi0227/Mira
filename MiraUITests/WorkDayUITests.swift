@@ -60,7 +60,7 @@ final class WorkDayUITests: XCTestCase {
         XCTAssertTrue(element("whitespace-2026-09-01").label.contains("16時間"))
         capture("work-day-month-off", app: app)
 
-        app.buttons["設定"].firstMatch.tap()
+        app.openSettings()
         let holidayToggle = app.switches["祝日を仕事の日から除く"]
         for _ in 0..<6 where !holidayToggle.isHittable { app.swipeUp() }
         XCTAssertTrue(holidayToggle.isHittable)

@@ -236,6 +236,8 @@ final class AdjustmentEntity {
     var conversationCaseID: UUID?
     var createdAt: Date
     var updatedAt: Date
+    /// Dates offered in each text the person marked as sent, oldest first.
+    var sentOffersData: Data?
 
     init(
         id: UUID = UUID(),
@@ -270,6 +272,11 @@ final class AdjustmentEntity {
             candidatesData = (try? JSONEncoder().encode(newValue)) ?? Data()
             updatedAt = .now
         }
+    }
+
+    var sentOffers: [[CandidateSlotSnapshot]] {
+        get { sentOffersData.flatMap { try? JSONDecoder().decode([[CandidateSlotSnapshot]].self, from: $0) } ?? [] }
+        set { sentOffersData = newValue.isEmpty ? nil : (try? JSONEncoder().encode(newValue)) }
     }
 }
 

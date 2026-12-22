@@ -29,18 +29,14 @@ extension MiraStore {
             endDate: occupied.end,
             timeOfDay: event.isAllDay ? .allDay : timeOfDay(for: event.startDate)
         )
-        let heldCandidates = adjustments
-            .filter { $0.id != excludingAdjustmentID && ($0.status == .draft || $0.status == .waiting) }
-            .flatMap(\.candidates)
+        let held = heldSlots(excludingOwner: excludingAdjustmentID, caseID: event.conversationCaseID)
         let excludedID = excludingItemID ?? event.id
 
-        let candidateTitles = adjustments.reduce(into: [UUID: String]()) { titles, adjustment in
-            for candidate in adjustment.candidates { titles[candidate.id] = adjustment.title }
-        }
+        let candidateTitles = Dictionary(held.map { ($0.id, $0.ownerTitle) }, uniquingKeysWith: { first, _ in first })
         return ConflictEngine(calendar: .mira, workDays: workDayResolver).conflictDetailEntries(
             candidate: candidate,
             events: items.filter { $0.id != excludedID },
-            otherCandidates: heldCandidates,
+            otherCandidates: held.map(\.candidate),
             candidateTitles: candidateTitles,
             baseRules: fetchBaseRules()
         )
@@ -182,14 +178,17 @@ extension MiraStore {
 
             context.insert(CalendarItemEntity(snapshot: event))
             beforeSave?()
+            let displacedTitles = releaseHolds(takenBy: event)
             try context.save()
             try refresh()
             finishCalendarMutation(undo)
             updateMarginRecommendation(for: event.startDate)
             recalculateBalance(for: event.startDate)
-            toast = resolution == .exception && !impact.overlappingMargins.isEmpty
+            recentlyDisplacedTitles = displacedTitles
+            let added = resolution == .exception && !impact.overlappingMargins.isEmpty
                 ? "例外として予定を追加しました"
                 : "予定を追加しました"
+            toast = displacedTitles.isEmpty ? added : "\(added)。\(displacedTitlesDescription)の重なる候補を外しました"
             return true
         } catch {
             context.rollback()
@@ -197,6 +196,12 @@ extension MiraStore {
             toast = "予定を保存できませんでした"
             return false
         }
+    }
+
+    var displacedTitlesDescription: String {
+        guard let first = recentlyDisplacedTitles.first else { return "" }
+        let others = recentlyDisplacedTitles.count - 1
+        return others > 0 ? "「\(first)」ほか\(others)件" : "「\(first)」"
     }
 
     private func goalDeficits(in month: Date, using sourceItems: [CalendarItemSnapshot]) -> [MarginKind: Int] {

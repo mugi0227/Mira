@@ -235,7 +235,7 @@ struct NewItemSheet: View {
                 EventRoomCalendar(
                     selectedDate: $date,
                     durationMinutes: requestedMinutes,
-                    items: store.items,
+                    items: store.itemsIncludingHolds,
                     baseRules: store.fetchBaseRules(),
                     referenceDate: store.now,
                     weekStartDay: store.weekStartDay,
@@ -421,7 +421,7 @@ struct NewItemSheet: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(selectedMarginGoal?.title ?? marginKind.title)
                             .font(.headline)
-                        Text("所要時間：\(selectedMarginGoal?.durationDescription ?? "\(marginKind.defaultDurationHours)時間")。マイ余白から変更できます。")
+                        Text("所要時間：\(selectedMarginGoal?.durationDescription ?? "\(marginKind.defaultDurationHours)時間")。「余白」タブから変更できます。")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryText)
                     }

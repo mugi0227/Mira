@@ -51,7 +51,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testCatSkinKeepsNavigationAndSheetsUsable() throws {
-        let home = app.tabBars.buttons["ホーム"]
+        let home = app.tabBars.buttons["カレンダー"]
         XCTAssertTrue(home.waitForExistence(timeout: 10))
         XCTAssertTrue(home.isHittable)
         XCTAssertTrue(app.miraChatButton.exists)
@@ -59,8 +59,7 @@ final class GrillMeFlowUITests: XCTestCase {
 
         let destinations = [
             ("adjustments", "調整"),
-            ("margins", "マイ余白"),
-            ("settings", "設定")
+            ("margins", "余白")
         ]
         for (identifier, title) in destinations {
             let tab = app.tabBars.buttons[title]
@@ -70,6 +69,8 @@ final class GrillMeFlowUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
             capture("cat-skin-\(identifier)")
         }
+        app.openSettings()
+        capture("cat-skin-settings")
 
         let skinPicker = app.staticTexts["スキン"]
         XCTAssertTrue(skinPicker.waitForExistence(timeout: 4))
@@ -79,7 +80,7 @@ final class GrillMeFlowUITests: XCTestCase {
         app.navigationBars["スキン"].buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 4))
 
-        home.tap()
+        app.openCalendar()
         let addMenu = app.buttons["追加メニュー"]
         XCTAssertTrue(addMenu.waitForExistence(timeout: 4))
         addMenu.tap()
@@ -100,11 +101,10 @@ final class GrillMeFlowUITests: XCTestCase {
 
         openCompanion()
         capture("cat-skin-chat")
-        let companionSheet = app.navigationBars["Mira"]
-        XCTAssertTrue(companionSheet.waitForExistence(timeout: 4))
-        companionSheet.buttons["閉じる"].tap()
-        XCTAssertTrue(home.waitForExistence(timeout: 4))
-        XCTAssertTrue(home.isHittable)
+        XCTAssertTrue(app.navigationBars["Mira"].waitForExistence(timeout: 4))
+        XCTAssertTrue(home.isHittable, "Chat is a regular screen with the tabs still in reach")
+        app.openCalendar()
+        XCTAssertTrue(app.buttons["homeSettingsButton"].exists)
     }
 
     func testPastedEventBecomesAProposalNotASavedEvent() throws {
@@ -190,7 +190,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testKeyboardTimeRejectsInvalidInputAndSavesCompactTimeWithoutLosingFocus() {
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
         let general = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
         scrollUntilHittable(general)
         general.tap()
@@ -201,7 +201,7 @@ final class GrillMeFlowUITests: XCTestCase {
         }
         XCTAssertEqual(keyboard.value as? String, "1")
 
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         app.buttons["追加メニュー"].tap()
         app.buttons["予定・余白を追加"].tap()
         let saveDraft = app.navigationBars["予定を追加"].buttons["保存して閉じる"]
@@ -252,14 +252,16 @@ final class GrillMeFlowUITests: XCTestCase {
 
         saveDraft.tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
+        scrollUntilHittable(general)
+        general.tap()
         scrollUntilHittable(keyboard)
         keyboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(keyboard.value as? String, "0")
     }
 
     func testCatSkinUsesVerticalMonthPagingWhenSelected() {
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
         let general = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
         scrollUntilHittable(general)
         general.tap()
@@ -268,7 +270,7 @@ final class GrillMeFlowUITests: XCTestCase {
         vertical.tap()
         XCTAssertTrue(vertical.isSelected)
 
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         let heading = app.descendants(matching: .any)["homeMonthHeading"].firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 4))
         let month = heading.label
@@ -280,9 +282,8 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testSettingsFooterScrollsAboveTabsAndWorkHoursAreEditable() throws {
-        let tab = app.buttons["設定"].firstMatch
-        XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        tab.tap()
+        let tab = app.tabBars.firstMatch
+        app.openSettings()
         let work = app.buttons["baseRulesSettings"].firstMatch
         XCTAssertTrue(work.waitForExistence(timeout: 5))
         scrollUntilHittable(work)
@@ -309,7 +310,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testOriginalGoalCanBeAddedAndSurvivesRelaunch() throws {
-        app.buttons["マイ余白"].firstMatch.tap()
+        app.tabBars.buttons["余白"].tap()
         let add = app.buttons["オリジナルの目標を追加"]
         scrollUntilHittable(add)
         XCTAssertTrue(add.isHittable)
@@ -322,8 +323,8 @@ final class GrillMeFlowUITests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        XCTAssertTrue(app.buttons["マイ余白"].firstMatch.waitForExistence(timeout: 12))
-        app.buttons["マイ余白"].firstMatch.tap()
+        XCTAssertTrue(app.tabBars.buttons["余白"].waitForExistence(timeout: 12))
+        app.tabBars.buttons["余白"].tap()
         let goal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ギターの練習")).firstMatch
         scrollUntilHittable(goal)
         XCTAssertTrue(goal.isHittable)

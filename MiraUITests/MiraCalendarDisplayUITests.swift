@@ -16,7 +16,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
 
         let tabs = app.tabBars.firstMatch
         XCTAssertTrue(tabs.waitForExistence(timeout: 10))
-        tabs.buttons["設定"].tap()
+        app.openSettings()
         let link = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
         reveal(link, in: app)
         link.tap()
@@ -44,7 +44,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         reveal(app.buttons["重複イベントを削除"], in: app)
         capture("calendar-settings-time")
 
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         let week = app.staticTexts.matching(identifier: "monthWeekNumber").firstMatch
         let rokuyo = app.staticTexts.matching(identifier: "monthRokuyo").firstMatch
         let publicHoliday = app.staticTexts.matching(identifier: "monthPublicHoliday").matching(NSPredicate(format: "label == %@", "敬老の日")).firstMatch
@@ -53,9 +53,11 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         XCTAssertTrue(publicHoliday.exists)
         capture("calendar-month-week-number-rokuyo-and-holiday")
 
-        tabs.buttons["設定"].tap()
+        app.openSettings()
+        reveal(link, in: app)
+        link.tap()
         XCTAssertTrue(general.waitForExistence(timeout: 5))
-        reveal(rokuyoSwitch, in: app, upwards: false)
+        reveal(rokuyoSwitch, in: app)
         set(rokuyoSwitch, on: false)
         reveal(holidaySwitch, in: app, upwards: false)
         set(holidaySwitch, on: false)
@@ -63,7 +65,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         set(weekSwitch, on: false)
         reveal(startTimeSwitch, in: app, upwards: false)
         set(startTimeSwitch, on: true)
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertFalse(week.exists)
         XCTAssertFalse(rokuyo.exists)
         XCTAssertFalse(publicHoliday.exists)
@@ -85,7 +87,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
             }
             let tabs = app.tabBars.firstMatch
             XCTAssertTrue(tabs.waitForExistence(timeout: 10))
-            tabs.buttons["設定"].tap()
+            app.openSettings()
             let link = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
             reveal(link, in: app)
             link.tap()
@@ -137,7 +139,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         let tabs = app.tabBars.firstMatch
         let general = app.navigationBars["一般設定"]
         func openPreview() {
-            tabs.buttons["設定"].tap()
+            app.openSettings()
             if !general.exists {
                 let link = app.descendants(matching: .any)["calendarDisplaySettings"].firstMatch
                 reveal(link, in: app)
@@ -150,7 +152,7 @@ final class MiraCalendarDisplayUITests: XCTestCase {
         openPreview()
         capture("calendar-preview-sunday-off")
 
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         let sunday = app.buttons["calendar-date-2026-09-06"]
         XCTAssertTrue(sunday.waitForExistence(timeout: 5))
         let offLabel = sunday.label

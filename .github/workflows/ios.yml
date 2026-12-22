@@ -92,7 +92,7 @@ jobs:
           case "$SHARD" in
             home) suites=(HomeWhitespaceUITests CatErrorStampUITests CalendarTentativeUITests InvitationCaptureUITests) ;;
             style) suites=(MiraStyleUITests CalendarEventEditingUITests OneLineCatSkinUITests) ;;
-            flows) suites=(GrillMeFlowUITests FriendShareLevelUITests PeekingCatCardUITests SelfTimeChatUITests) ;;
+            flows) suites=(GrillMeFlowUITests FriendShareLevelUITests PeekingCatCardUITests SelfTimeChatUITests AdjustmentsNextActionUITests) ;;
             *) echo "Unknown UI test shard: $SHARD" >&2; exit 1 ;;
           esac
           selectors=()

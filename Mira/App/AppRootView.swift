@@ -69,13 +69,15 @@ struct AppRootView: View {
                     max(0, geometry.size.height - geometry[$0].y)
                 } ?? 0
                 VStack {
-                    Spacer(minLength: 0)
+                    if !store.isChatVisible { Spacer(minLength: 0) }
                     VStack(spacing: MiraSpacing.xs) {
                         toastBanner(palette: palette)
                             .allowsHitTesting(false)
                         mutationBanner(palette: palette)
                     }
+                    .padding(.top, store.isChatVisible ? 52 : 0)
                     .padding(.bottom, bottomClearance + MiraSpacing.md)
+                    if store.isChatVisible { Spacer(minLength: 0) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -99,7 +101,7 @@ struct AppRootView: View {
                         .frame(minHeight: 44)
                 }
             }.padding().background(palette.surface)
-        } else if let undo = store.undoEntry {
+        } else if !store.isChatVisible, let undo = store.undoEntry {
             HStack(spacing: MiraSpacing.xs) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(palette.success)
