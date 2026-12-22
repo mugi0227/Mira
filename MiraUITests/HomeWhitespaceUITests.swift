@@ -189,7 +189,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(heading.label.contains("仮の余白"))
 
         let tabs = app.tabBars.firstMatch
-        tabs.buttons["余白"].tap()
+        tabs.buttons["余白"].firstMatch.tap()
         let tentative = app.staticTexts["仮の余白"]
         let confirm = app.buttons["この月の目標を確定"]
         XCTAssertTrue(tentative.waitForExistence(timeout: 5))

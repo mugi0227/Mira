@@ -20,7 +20,7 @@ final class SilhouetteCatUITests: XCTestCase {
         XCTAssertTrue(card.label.hasSuffix("、選択中"))
         app.navigationBars.buttons.firstMatch.tap()
         app.openCalendar()
-        XCTAssertTrue(app.tabBars.buttons["カレンダー"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["カレンダー"].firstMatch.isSelected)
         XCTAssertTrue(app.miraChatButton.isHittable)
     }
 
@@ -36,7 +36,7 @@ final class SilhouetteCatUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["miraChatInput"].waitForExistence(timeout: 5))
         capture("silhouette-chat")
         for (key, title) in [("margins", "余白"), ("adjustments", "調整")] {
-            app.tabBars.buttons[title].tap()
+            app.tabBars.buttons[title].firstMatch.tap()
             capture("silhouette-\(key)")
         }
         openThemePicker()

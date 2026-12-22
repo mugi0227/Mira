@@ -158,7 +158,7 @@ final class SelfTimeChatUITests: XCTestCase {
         let gap = panel.frame.minY - progress.frame.maxY
         XCTAssertGreaterThanOrEqual(gap, 0)
         XCTAssertLessThanOrEqual(gap, 48, "Home should not scroll into unused space above Mira")
-        let tabGap = app.tabBars.buttons["カレンダー"].frame.minY - companion.frame.minY
+        let tabGap = app.tabBars.buttons["カレンダー"].firstMatch.frame.minY - companion.frame.minY
         XCTAssertLessThanOrEqual(abs(tabGap), 2, "Chat should share the tab row")
     }
 
@@ -210,7 +210,7 @@ final class SelfTimeChatUITests: XCTestCase {
         let lastMonth = app.buttons["12月"]
         require(lastMonth, "last month shortcut")
         captureScrollState("margins-scroll-end")
-        let gap = app.tabBars.buttons["余白"].frame.minY - lastMonth.frame.maxY
+        let gap = app.tabBars.buttons["余白"].firstMatch.frame.minY - lastMonth.frame.maxY
         XCTAssertGreaterThan(gap, 0)
         XCTAssertLessThan(gap, 75, "Margins should not scroll an extra tab bar's height")
     }
@@ -262,8 +262,8 @@ final class SelfTimeChatUITests: XCTestCase {
     }
 
     private func openTab(_ title: String) {
-        if app.tabBars.buttons[title].exists {
-            app.tabBars.buttons[title].tap()
+        if app.tabBars.buttons[title].firstMatch.exists {
+            app.tabBars.buttons[title].firstMatch.tap()
         } else {
             let floating = app.buttons[title].firstMatch
             require(floating, "tab \(title)")

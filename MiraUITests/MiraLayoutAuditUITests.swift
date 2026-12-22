@@ -20,7 +20,7 @@ final class MiraLayoutAuditUITests: XCTestCase {
             for _ in 0..<4 { tap(app.buttons["次へ"]) }
             tap(app.buttons["余白を置いて始める"])
         }
-        guard app.tabBars.buttons["カレンダー"].waitForExistence(timeout: 8) else {
+        guard app.tabBars.buttons["カレンダー"].firstMatch.waitForExistence(timeout: 8) else {
             if ProcessInfo.processInfo.environment["MIRA_LAYOUT_AUDIT_STRICT"] == "1" {
                 XCTFail("Home navigation unavailable")
             }
@@ -35,7 +35,7 @@ final class MiraLayoutAuditUITests: XCTestCase {
         tap(app.miraChatButton)
         try audit("07a-chat-welcome", in: app)
         for (label, name) in [("調整", "10-adjustments"), ("余白", "11-my-margins")] {
-            tap(app.tabBars.buttons[label])
+            tap(app.tabBars.buttons[label].firstMatch)
             try audit(name, in: app)
         }
         app.openSettings()

@@ -51,7 +51,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testCatSkinKeepsNavigationAndSheetsUsable() throws {
-        let home = app.tabBars.buttons["カレンダー"]
+        let home = app.tabBars.buttons["カレンダー"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 10))
         XCTAssertTrue(home.isHittable)
         XCTAssertTrue(app.miraChatButton.exists)
@@ -62,7 +62,7 @@ final class GrillMeFlowUITests: XCTestCase {
             ("margins", "余白")
         ]
         for (identifier, title) in destinations {
-            let tab = app.tabBars.buttons[title]
+            let tab = app.tabBars.buttons[title].firstMatch
             XCTAssertTrue(tab.exists)
             XCTAssertTrue(tab.isHittable)
             tab.tap()
@@ -310,7 +310,7 @@ final class GrillMeFlowUITests: XCTestCase {
     }
 
     func testOriginalGoalCanBeAddedAndSurvivesRelaunch() throws {
-        app.tabBars.buttons["余白"].tap()
+        app.tabBars.buttons["余白"].firstMatch.tap()
         let add = app.buttons["オリジナルの目標を追加"]
         scrollUntilHittable(add)
         XCTAssertTrue(add.isHittable)
@@ -323,8 +323,8 @@ final class GrillMeFlowUITests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["余白"].waitForExistence(timeout: 12))
-        app.tabBars.buttons["余白"].tap()
+        XCTAssertTrue(app.tabBars.buttons["余白"].firstMatch.waitForExistence(timeout: 12))
+        app.tabBars.buttons["余白"].firstMatch.tap()
         let goal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ギターの練習")).firstMatch
         scrollUntilHittable(goal)
         XCTAssertTrue(goal.isHittable)

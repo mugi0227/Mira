@@ -7,7 +7,7 @@ extension XCUIApplication {
 
     /// Back to the calendar itself, even when settings is open on top of it.
     func openCalendar() {
-        let tab = tabBars.buttons["カレンダー"]
+        let tab = tabBars.buttons["カレンダー"].firstMatch
         tab.tap()
         if !buttons["homeSettingsButton"].waitForExistence(timeout: 2) { tab.tap() }
     }
@@ -38,6 +38,6 @@ final class MiraUITests: XCTestCase {
 
         XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["調整"].exists)
-        XCTAssertTrue(app.tabBars.buttons["余白"].exists)
+        XCTAssertTrue(app.tabBars.buttons["余白"].firstMatch.exists)
     }
 }
