@@ -139,8 +139,10 @@ enum HoldMessage {
         sent: [CandidateSlotSnapshot],
         now: Date
     ) -> String {
+        // Compare what the text shows: a new length alone must not read as
+        // withdrawing a date and offering the same one again.
         func isOffered(_ slot: CandidateSlotSnapshot, in list: [CandidateSlotSnapshot]) -> Bool {
-            list.contains { $0.startDate == slot.startDate && $0.endDate == slot.endDate }
+            list.contains { lines([$0]) == lines([slot]) }
         }
         let held = candidates.filter { $0.status == .held }
         let taken = sent.filter { $0.endDate > now && !isOffered($0, in: held) }

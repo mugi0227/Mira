@@ -187,6 +187,19 @@ final class HeldSlotTests: XCTestCase {
         XCTAssertEqual(session.sentOffers.last?.map(\.id), [first.id, second.id])
     }
 
+    func testChangingOnlyTheLengthDoesNotWithdrawTheSameDate() {
+        let now = TestFixtures.date(day: 1)
+        let sent = [candidate(day: 10, from: 18, to: 20), candidate(day: 12, from: 18, to: 20)]
+        let longer = candidate(day: 10, from: 18, to: 22)
+        let same = HoldMessage.next(title: "映画", candidates: [longer, sent[1]], sent: sent, now: now)
+        XCTAssertFalse(same.contains("難しく"))
+        // The kept date stays listed as kept while the dropped one is withdrawn.
+        let dropped = HoldMessage.next(title: "映画", candidates: [longer], sent: sent, now: now)
+        XCTAssertEqual(dropped.components(separatedBy: HoldMessage.lines([longer])).count, 2)
+        XCTAssertTrue(dropped.contains(HoldMessage.lines([sent[1]])))
+        XCTAssertFalse(dropped.contains("代わりに"))
+    }
+
     func testOpenDatesAvoidHoldsWhoseBandHasAnotherName() throws {
         let store = try makeStore()
         let day = Calendar.mira.startOfDay(for: TestFixtures.date(day: 12))
