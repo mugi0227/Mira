@@ -142,7 +142,7 @@ struct PendingInvitationDetailSheet: View {
                         }
                         Text(candidate.startDate.japaneseDayTitle)
                         Spacer()
-                        Text(candidateDescription(candidate))
+                        Text(candidate.status == .released ? "外れました" : candidateDescription(candidate))
                             .foregroundStyle(palette.secondaryText)
                     }
                     .font(.subheadline)
@@ -162,7 +162,14 @@ struct PendingInvitationDetailSheet: View {
 
     @ViewBuilder
     private var impactCard: some View {
-        if invitation.candidates.isEmpty {
+        if let taken = displacedCandidate, !hasHeldCandidate {
+            Label("\(taken.startDate.japaneseShortDate)は「\(taken.displacedBy ?? "")」が入りました。「日程を調整する」から代わりの日を出せます。", systemImage: "calendar.badge.exclamationmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.warning)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .miraCard(palette)
+        } else if invitation.candidates.isEmpty {
             Label("候補日を決める前の検討メモです", systemImage: "tray.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.secondaryText)
@@ -273,6 +280,12 @@ struct PendingInvitationDetailSheet: View {
         }
     }
 
+    private var hasHeldCandidate: Bool { invitation.candidates.contains { $0.status == .held } }
+
+    private var displacedCandidate: CandidateSlotSnapshot? {
+        invitation.candidates.first { $0.status == .released && $0.displacedBy != nil }
+    }
+
     private var needsReview: Bool {
         !impact.overlappingMargins.isEmpty
             || impact.protectionLevel != .flexible
@@ -342,7 +355,7 @@ struct PendingInvitationDetailSheet: View {
         }
         preparedEvent = event
         impact = store.previewImpact(for: event)
-        conflicts = store.eventEntryConflicts(for: event)
+        conflicts = store.eventEntryConflicts(for: event, excludingAdjustmentID: invitation.id)
         worsenedGoalDeficits = store.worsenedGoalDeficits(afterAdding: event)
         reviewContext = store.scheduleReviewContext()
         isAnalyzing = false

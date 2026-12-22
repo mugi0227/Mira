@@ -212,9 +212,7 @@ extension MiraStore {
         duration: DurationBucket,
         bands: [SchedulingTimeBand]
     ) -> MiraToolResult {
-        let held = adjustments
-            .filter { $0.status == .draft || $0.status == .waiting }
-            .flatMap(\.candidates)
+        let held = heldCandidates()
         let range = DateInterval(start: start, end: max(end, start.addingTimeInterval(3600)))
         let candidates = schedulingRecommendationEngine.recommendations(
             title: purpose,

@@ -235,7 +235,7 @@ struct NewItemSheet: View {
                 EventRoomCalendar(
                     selectedDate: $date,
                     durationMinutes: requestedMinutes,
-                    items: store.items,
+                    items: store.itemsIncludingHolds,
                     baseRules: store.fetchBaseRules(),
                     referenceDate: store.now,
                     weekStartDay: store.weekStartDay,

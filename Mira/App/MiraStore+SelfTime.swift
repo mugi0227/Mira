@@ -42,7 +42,7 @@ extension MiraStore {
         guard let suggestion = SuggestionEngine(workDays: workDayResolver).suggestion(
             for: intent,
             now: now,
-            items: items,
+            items: itemsIncludingHolds,
             baseRules: fetchBaseRules(),
             trend: currentTrend
         ) else {
@@ -72,7 +72,7 @@ extension MiraStore {
         let lastWeek = currentWeek.adding(weeks: -1)
         guard let suggestion = SuggestionEngine(workDays: workDayResolver).proactiveSuggestion(
             now: now,
-            items: items,
+            items: itemsIncludingHolds,
             goals: goals,
             baseRules: fetchBaseRules(),
             history: selfTimeLog.suggestions,
@@ -132,7 +132,7 @@ extension MiraStore {
         }
         var limited = proposal.suggestion
         limited.margins = chosen
-        let applicable = SuggestionEngine().applicableMargins(of: limited, items: items)
+        let applicable = SuggestionEngine().applicableMargins(of: limited, items: itemsIncludingHolds)
         guard !applicable.isEmpty else {
             toast = "もう空いていなかったので、置けませんでした"
             return false
@@ -237,7 +237,7 @@ extension MiraStore {
     }
 
     func friendAvailabilityText() -> String {
-        FriendAvailabilityText.text(from: now, items: items, baseRules: fetchBaseRules(), workDays: workDayResolver)
+        FriendAvailabilityText.text(from: now, items: itemsIncludingHolds, baseRules: fetchBaseRules(), workDays: workDayResolver)
     }
 
     // MARK: - Storage

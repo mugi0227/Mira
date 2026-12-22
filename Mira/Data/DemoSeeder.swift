@@ -197,24 +197,7 @@ enum DemoSeeder {
     }
 
     static func message(title: String, candidates: [CandidateSlotSnapshot]) -> String {
-        let dayFormatter = DateFormatter.mira("M/d（E）")
-
-        let timeFormatter = DateFormatter.mira("H:mm")
-
-        let lines = candidates
-            .filter { $0.status != .released }
-            .sorted { $0.startDate < $1.startDate }
-            .map { candidate -> String in
-                let day = dayFormatter.string(from: candidate.startDate)
-                if candidate.exactTimeKnown == false {
-                    return "・\(day) \(candidate.displayTimeBand.title)あたり"
-                }
-                if candidate.timeOfDay == .allDay {
-                    return "・\(day) 終日"
-                }
-                return "・\(day) \(timeFormatter.string(from: candidate.startDate))〜"
-            }
-
-        return "候補日です！\n\(lines.joined(separator: "\n"))\n\(title)に都合よさそうな日を教えてください。"
+        let lines = HoldMessage.lines(candidates.filter { $0.status != .released })
+        return "候補日です！\n\(lines)\n\(title)に都合よさそうな日を教えてください。"
     }
 }

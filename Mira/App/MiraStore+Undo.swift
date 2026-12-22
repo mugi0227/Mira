@@ -5,11 +5,13 @@ struct AdjustmentUndoState: Equatable {
     var id: UUID
     var status: AdjustmentStatus
     var candidates: [CandidateSlotSnapshot]
+    var generatedMessage: String
 }
 
 struct InvitationUndoState: Equatable {
     var id: UUID
     var status: InvitationStatus
+    var candidates: [CandidateSlotSnapshot]
 }
 
 struct CaseUndoState: Equatable {
@@ -44,8 +46,8 @@ struct CalendarUndoEntry {
 extension MiraStore {
     func captureCalendarUndo(title: String) -> CalendarUndoEntry {
         CalendarUndoEntry(title: title, before: items,
-            adjustments: adjustments.map { AdjustmentUndoState(id: $0.id, status: $0.status, candidates: $0.candidates) },
-            invitations: pendingInvitations.map { InvitationUndoState(id: $0.id, status: $0.status) },
+            adjustments: adjustments.map { AdjustmentUndoState(id: $0.id, status: $0.status, candidates: $0.candidates, generatedMessage: $0.generatedMessage) },
+            invitations: pendingInvitations.map { InvitationUndoState(id: $0.id, status: $0.status, candidates: $0.candidates) },
             cases: conversationCases.map { CaseUndoState(id: $0.id, kind: $0.kind, status: $0.status, state: $0.state) },
             loadRules: try? context.fetch(FetchDescriptor<LoadRuleEntity>()).map {
                 LoadRuleUndoState(id: $0.id, keyword: $0.keyword, loadRaw: $0.loadRaw, createdAt: $0.createdAt)
@@ -106,8 +108,13 @@ extension MiraStore {
                 guard let entity = adjustments.first(where: { $0.id == value.id }) else { continue }
                 entity.status = value.status
                 entity.candidates = value.candidates
+                entity.generatedMessage = value.generatedMessage
             }
-            for value in entry.invitations { pendingInvitations.first { $0.id == value.id }?.status = value.status }
+            for value in entry.invitations {
+                guard let entity = pendingInvitations.first(where: { $0.id == value.id }) else { continue }
+                entity.status = value.status
+                entity.candidates = value.candidates
+            }
             for value in entry.cases {
                 guard let entity = conversationCase(id: value.id) else { continue }
                 entity.kind = value.kind

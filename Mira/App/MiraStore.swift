@@ -79,6 +79,8 @@ final class MiraStore {
     var isSyncingCalendar = false
     var persistenceIssue: String?
     var undoEntry: CalendarUndoEntry?
+    /// Plans that lost a held date to the most recently added event.
+    var recentlyDisplacedTitles: [String] = []
     var isEmergencyStorage = false
     var savedDrafts: [SavedMiraDraft] = []
     var presentedEventForm: ManualEventDraft?

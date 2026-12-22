@@ -158,14 +158,16 @@ extension MiraStore {
         }
         guard saved else { return false }
         await NotificationService.shared.cancelAdjustmentReminder(id: sessionID)
-        toast = "日程を確定して、ほかの候補を解放しました"
+        toast = recentlyDisplacedTitles.isEmpty
+            ? "日程を確定して、ほかの候補を解放しました"
+            : "日程を確定して、\(displacedTitlesDescription)の重なる候補も外しました"
         return true
     }
 
     @discardableResult
     func convertPendingToAdjustment(_ invitation: PendingInvitationEntity) -> Bool {
         guard invitation.status == .considering else { return false }
-        let message = invitation.candidates.isEmpty
+        let message = !invitation.candidates.contains { $0.status == .held }
             ? "候補日はこれから探します。"
             : DemoSeeder.message(title: invitation.title, candidates: invitation.candidates)
         let entity = AdjustmentEntity(
@@ -205,13 +207,6 @@ extension MiraStore {
         return true
     }
 
-    func heldCandidates(excluding sessionID: UUID? = nil) -> [CandidateSlotSnapshot] {
-        adjustments
-            .filter { $0.id != sessionID && ($0.status == .draft || $0.status == .waiting) }
-            .flatMap(\.candidates)
-            .filter { $0.status == .held }
-    }
-
     func conflictMessages(for candidate: CandidateSlotSnapshot, excluding sessionID: UUID? = nil) -> [String] {
         ConflictEngine(workDays: workDayResolver).conflicts(
             candidate: candidate,
@@ -223,7 +218,7 @@ extension MiraStore {
 
     func invitationCandidate(_ invitation: PendingInvitationEntity, candidateID: UUID?) -> CandidateSlotSnapshot? {
         let candidates = invitation.candidates
-        guard let candidateID else { return candidates.first }
+        guard let candidateID else { return candidates.first { $0.status == .held } }
         return candidates.first { $0.id == candidateID && $0.status == .held }
     }
 

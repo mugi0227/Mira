@@ -115,7 +115,7 @@ struct ConflictEngine: Sendable {
             result.append("守っている余白と重なっています")
         }
         if otherCandidates.contains(where: {
-            $0.status == .held && $0.id != candidate.id && coarseCandidatesConflict($0, candidate)
+            $0.status == .held && $0.id != candidate.id && $0.contends(with: candidate, calendar: calendar)
         }) {
             result.append("別の日程調整でも候補になっています")
         }
@@ -165,7 +165,7 @@ struct ConflictEngine: Sendable {
             details.append(Detail(start: event.startDate, text: "\(time)『\(label)』（\(kind)）と重なっています", itemID: event.id))
         }
         for other in otherCandidates where other.status == .held && other.id != candidate.id
-            && coarseCandidatesConflict(other, candidate) {
+            && other.contends(with: candidate, calendar: calendar) {
             let title = candidateTitles[other.id]?.trimmingCharacters(in: .whitespacesAndNewlines)
             let label = title.flatMap { $0.isEmpty ? nil : $0 } ?? "別の日程調整"
             let time = other.exactTimeKnown == false ? other.displayTimeBand.title : timeRange(other.startDate, other.endDate)
@@ -188,21 +188,6 @@ struct ConflictEngine: Sendable {
     private func timeRange(_ start: Date, _ end: Date) -> String {
         let formatter = DateFormatter.mira("HH:mm")
         return "\(formatter.string(from: start))〜\(formatter.string(from: end))"
-    }
-
-    private func coarseCandidatesConflict(
-        _ lhs: CandidateSlotSnapshot,
-        _ rhs: CandidateSlotSnapshot
-    ) -> Bool {
-        guard calendar.isDate(lhs.startDate, inSameDayAs: rhs.startDate) else { return false }
-        let lhsExact = lhs.exactTimeKnown ?? true
-        let rhsExact = rhs.exactTimeKnown ?? true
-        if !lhsExact || !rhsExact {
-            let lhsBand = lhs.displayTimeBand
-            let rhsBand = rhs.displayTimeBand
-            return lhsBand == .allDay || rhsBand == .allDay || lhsBand == rhsBand
-        }
-        return lhs.interval.intersects(rhs.interval)
     }
 
     private func overlapsBaseRule(

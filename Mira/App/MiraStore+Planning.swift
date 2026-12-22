@@ -88,7 +88,7 @@ extension MiraStore {
         let monthGoals = goals.filter { $0.year == key.year && $0.month == key.month }
         let monthItems = items.filter { $0.startDate < key.interval.end && $0.endDate > key.interval.start }
         let existingMargins = monthItems.filter { $0.kind == .margin }
-        let events = monthItems.filter { $0.kind != .margin }
+        let events = monthItems.filter { $0.kind != .margin } + heldSlots.map(\.blockingItem)
         let baseRules = fetchBaseRules()
         let proposal = scheduler.propose(
             month: month,

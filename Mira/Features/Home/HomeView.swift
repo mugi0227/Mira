@@ -314,7 +314,7 @@ struct HomeView: View {
                 get: { store.selectedDate },
                 set: { store.selectedDate = $0 }
             ),
-            items: store.items,
+            items: isFriendView ? store.itemsIncludingHolds : store.items,
             palette: palette,
             concept: activeConcept == .standard ? nil : activeConcept,
             preferredHeight: height,
@@ -643,7 +643,7 @@ struct HomeView: View {
                         .accessibilityIdentifier("friendShareImage")
                     }
                     if friendLevel != .hidden {
-                        ShareLink(item: FriendAvailabilityText.text(from: store.now, items: store.items, baseRules: store.fetchBaseRules(), level: friendLevel, workDays: store.workDayResolver)) {
+                        ShareLink(item: FriendAvailabilityText.text(from: store.now, items: store.itemsIncludingHolds, baseRules: store.fetchBaseRules(), level: friendLevel, workDays: store.workDayResolver)) {
                             Label("文字で送る", systemImage: "text.bubble")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(palette.accent)
@@ -660,7 +660,7 @@ struct HomeView: View {
             let signature = friendShareSignature
             friendShareImage = FriendShareRenderer.image(for: FriendShareCard(
                 month: store.selectedMonth,
-                items: store.items,
+                items: store.itemsIncludingHolds,
                 palette: palette,
                 weekStartDay: store.weekStartDay,
                 referenceDate: store.now,
@@ -679,7 +679,7 @@ struct HomeView: View {
         hasher.combine(friendRecipient?.name)
         hasher.combine(friendLevel)
         hasher.combine(MonthKey(date: store.selectedMonth))
-        hasher.combine(store.items)
+        hasher.combine(store.itemsIncludingHolds)
         hasher.combine(store.weekStartDay)
         hasher.combine(store.theme)
         hasher.combine(store.workDayOverrides)

@@ -14,12 +14,16 @@ struct AdjustmentDetailSheet: View {
     @State private var showCandidateReview = false
     @State private var isPreparingConfirmation = false
     @State private var showDeadlineEditor = false
+    @State private var replacements: [CandidateRecommendation] = []
+    @State private var selectedReplacementIDs: Set<UUID> = []
+    @State private var isReplacing = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: MiraSpacing.lg) {
                     statusHeader
+                    if isOpen, !session.displacedCandidates.isEmpty { replacementCard }
                     candidateSection
                     sharingCard
                     if session.status == .draft || session.status == .waiting {
@@ -45,6 +49,10 @@ struct AdjustmentDetailSheet: View {
             }
             .miraScreenBackground(palette)
             .navigationTitle("日程調整")
+            .task(id: session.displacedCandidates.map(\.id)) {
+                replacements = isOpen ? store.replacementOptions(for: session) : []
+                selectedReplacementIDs = Set(replacements.prefix(session.displacedCandidates.count).map(\.id))
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } }
@@ -122,15 +130,12 @@ struct AdjustmentDetailSheet: View {
                 .font(.title3.bold())
                 .foregroundStyle(palette.primaryText)
 
-            if session.candidates.isEmpty {
+            if isOpen, session.heldCandidates.isEmpty, session.displacedCandidates.isEmpty {
                 VStack(alignment: .leading, spacing: MiraSpacing.sm) {
-                    Text("候補日はまだありません")
+                    Text(session.candidates.isEmpty ? "候補日はまだありません" : "空いている候補日がなくなりました")
                         .font(.subheadline)
                         .foregroundStyle(palette.secondaryText)
-                    Button {
-                        store.startScheduling(for: session)
-                        dismiss()
-                    } label: {
+                    Button { reschedule() } label: {
                         Label("候補日を探す", systemImage: "calendar.badge.plus")
                             .foregroundStyle(palette.onAccent)
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -197,12 +202,93 @@ struct AdjustmentDetailSheet: View {
                 }
                 .miraCard(palette, padding: MiraSpacing.sm)
             }
+
+            if isOpen, !session.heldCandidates.isEmpty {
+                Button { reschedule() } label: {
+                    Label("候補を選び直す", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .tint(palette.accent)
+            }
         }
+    }
+
+    private var isOpen: Bool { session.status == .draft || session.status == .waiting }
+
+    private func reschedule() {
+        store.startScheduling(for: session)
+        dismiss()
+    }
+
+    /// Another plan took a date. The replacement and the text are ready; the
+    /// person picks the days here and still sends the text themselves.
+    private var replacementCard: some View {
+        VStack(alignment: .leading, spacing: MiraSpacing.sm) {
+            Label("代わりの日を用意しました", systemImage: "arrow.left.arrow.right")
+                .font(.headline)
+                .foregroundStyle(palette.primaryText)
+            ForEach(session.displacedCandidates) { taken in
+                Text("\(taken.startDate.japaneseShortDate)は「\(taken.displacedBy ?? "")」が入ったので外しました")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if replacements.isEmpty {
+                Text("近い日に、同じ時間帯の空きは見つかりませんでした。")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.secondaryText)
+                Button("自分で候補を選ぶ") { reschedule() }
+                    .frame(minHeight: 44)
+            }
+            ForEach(replacements) { option in
+                let isSelected = selectedReplacementIDs.contains(option.id)
+                Button {
+                    if isSelected { selectedReplacementIDs.remove(option.id) }
+                    else { selectedReplacementIDs.insert(option.id) }
+                } label: {
+                    HStack {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(palette.accent)
+                        Text(option.day.japaneseDayTitle)
+                            .foregroundStyle(palette.primaryText)
+                        Spacer()
+                        Text(option.timeBand.title)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("replacementOption")
+            }
+            PrimaryButton(
+                title: selectedReplacementIDs.isEmpty ? "この日なしで文章を作る" : "この日に差し替えて文章を作る",
+                symbol: "text.bubble",
+                palette: palette,
+                isDisabled: isReplacing
+            ) {
+                isReplacing = true
+                Task {
+                    await store.replaceDisplacedCandidates(
+                        in: session, with: replacements.filter { selectedReplacementIDs.contains($0.id) })
+                    isReplacing = false
+                }
+            }
+            Text("相手にはまだ送りません。")
+                .font(.caption)
+                .foregroundStyle(palette.secondaryText)
+        }
+        .miraCard(palette)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("replacementCard")
     }
 
     private var sharingCard: some View {
         Group {
-            if session.candidates.isEmpty || session.status == .confirmed || session.status == .cancelled {
+            if session.candidates.isEmpty || !session.displacedCandidates.isEmpty || session.status == .confirmed || session.status == .cancelled {
                 EmptyView()
             } else {
                 VStack(alignment: .leading, spacing: MiraSpacing.sm) {
@@ -328,7 +414,7 @@ struct AdjustmentDetailSheet: View {
         switch status {
         case .held: "仮押さえ"
         case .confirmed: "確定"
-        case .released: "解放済み"
+        case .released: "外れました"
         }
     }
 }
