@@ -29,7 +29,9 @@ struct MiraChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        LazyVStack(alignment: .leading, spacing: MiraSpacing.md) {
+                        // Not lazy: when the tall welcome gave way to a short conversation, a lazy stack kept
+                        // its old height estimate and the chat stayed scrolled to an empty area.
+                        VStack(alignment: .leading, spacing: MiraSpacing.md) {
                             if lastUserMessageID == nil {
                                 welcome
                             }
@@ -39,6 +41,7 @@ struct MiraChatView: View {
                                     .transition(reduceMotion ? .opacity : .offset(y: 12).combined(with: .opacity))
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding([.top, .horizontal], transcriptInset)
 
                         Color.clear.frame(height: transcriptInset).id("chat-bottom")
