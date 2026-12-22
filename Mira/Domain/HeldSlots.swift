@@ -4,8 +4,9 @@ extension CandidateSlotSnapshot {
     /// Whether two held dates compete for the same time. Slots without an exact
     /// time compete with the whole time band. Touching ends do not compete.
     func contends(with other: CandidateSlotSnapshot, calendar: Calendar = .mira) -> Bool {
-        guard calendar.isDate(startDate, inSameDayAs: other.startDate) else { return false }
+        // Real overlap counts even when one side started the day before.
         if startDate < other.endDate && other.startDate < endDate { return true }
+        guard calendar.isDate(startDate, inSameDayAs: other.startDate) else { return false }
         guard exactTimeKnown == false || other.exactTimeKnown == false else { return false }
         return displayTimeBand == .allDay || other.displayTimeBand == .allDay || displayTimeBand == other.displayTimeBand
     }
@@ -129,6 +130,28 @@ enum HoldMessage {
         }.joined(separator: "\n")
     }
 
+    /// The text to send next. `sent` is what the other person last received, so
+    /// a date they were offered is always withdrawn until a follow-up is sent.
+    @MainActor
+    static func next(
+        title: String,
+        candidates: [CandidateSlotSnapshot],
+        sent: [CandidateSlotSnapshot],
+        now: Date
+    ) -> String {
+        func isOffered(_ slot: CandidateSlotSnapshot, in list: [CandidateSlotSnapshot]) -> Bool {
+            list.contains { $0.startDate == slot.startDate && $0.endDate == slot.endDate }
+        }
+        let held = candidates.filter { $0.status == .held }
+        let taken = sent.filter { $0.endDate > now && !isOffered($0, in: held) }
+        if !taken.isEmpty {
+            return replacement(title: title, taken: taken,
+                added: held.filter { !isOffered($0, in: sent) },
+                remaining: held.filter { isOffered($0, in: sent) })
+        }
+        return held.isEmpty ? "候補日はこれから探します。" : DemoSeeder.message(title: title, candidates: held)
+    }
+
     /// Follow-up for someone who already received the original dates. It never
     /// says what took the date.
     static func replacement(
@@ -137,7 +160,7 @@ enum HoldMessage {
         added: [CandidateSlotSnapshot],
         remaining: [CandidateSlotSnapshot]
     ) -> String {
-        var parts = ["ごめん、先に送った候補のうち、この日が埋まってしまいました。\n\(lines(taken))"]
+        var parts = ["ごめん、先に送った候補のうち、この日が難しくなりました。\n\(lines(taken))"]
         if !added.isEmpty { parts.append("代わりに、この日はどうですか？\n\(lines(added))") }
         if !remaining.isEmpty { parts.append("この日はそのまま空けています。\n\(lines(remaining))") }
         parts.append(added.isEmpty && remaining.isEmpty

@@ -536,9 +536,31 @@ private struct ChatCardView: View {
                     .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 44)
             }
         case .applied:
-            Label(appliedTitle, systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.success)
+            HStack(spacing: MiraSpacing.xs) {
+                Label(appliedTitle, systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.success)
+                // The shared undo banner stays out of the chat, so the card carries it.
+                if store.undoEntry?.chatCardID == cardID {
+                    Spacer(minLength: 0)
+                    Button {
+                        Task { await store.undoLastCalendarMutation() }
+                    } label: {
+                        Label("取り消す", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(palette.accentSoft, in: Capsule())
+                    }
+                    .buttonStyle(MiraPressStyle())
+                    .accessibilityIdentifier("chatUndoCard")
+                }
+            }
+        case .undone:
+            Label("取り消しました", systemImage: "arrow.uturn.backward.circle")
+                .font(.subheadline)
+                .foregroundStyle(palette.secondaryText)
         case .dismissed:
             Label("見送りました", systemImage: "xmark.circle")
                 .font(.subheadline)

@@ -6,6 +6,7 @@ struct AdjustmentUndoState: Equatable {
     var status: AdjustmentStatus
     var candidates: [CandidateSlotSnapshot]
     var generatedMessage: String
+    var sentOffers: [[CandidateSlotSnapshot]]
 }
 
 struct InvitationUndoState: Equatable {
@@ -40,13 +41,15 @@ struct CalendarUndoEntry {
     var afterInvitations: [InvitationUndoState] = []
     var afterCases: [CaseUndoState] = []
     var afterLoadRules: [LoadRuleUndoState]?
+    /// The chat card that made this change, so the card can offer the way back.
+    var chatCardID: UUID?
 }
 
 @MainActor
 extension MiraStore {
     func captureCalendarUndo(title: String) -> CalendarUndoEntry {
         CalendarUndoEntry(title: title, before: items,
-            adjustments: adjustments.map { AdjustmentUndoState(id: $0.id, status: $0.status, candidates: $0.candidates, generatedMessage: $0.generatedMessage) },
+            adjustments: adjustments.map { AdjustmentUndoState(id: $0.id, status: $0.status, candidates: $0.candidates, generatedMessage: $0.generatedMessage, sentOffers: $0.sentOffers) },
             invitations: pendingInvitations.map { InvitationUndoState(id: $0.id, status: $0.status, candidates: $0.candidates) },
             cases: conversationCases.map { CaseUndoState(id: $0.id, kind: $0.kind, status: $0.status, state: $0.state) },
             loadRules: try? context.fetch(FetchDescriptor<LoadRuleEntity>()).map {
@@ -109,6 +112,7 @@ extension MiraStore {
                 entity.status = value.status
                 entity.candidates = value.candidates
                 entity.generatedMessage = value.generatedMessage
+                entity.sentOffers = value.sentOffers
             }
             for value in entry.invitations {
                 guard let entity = pendingInvitations.first(where: { $0.id == value.id }) else { continue }
@@ -125,6 +129,7 @@ extension MiraStore {
             try context.save()
             try refresh()
             undoEntry = nil
+            if let cardID = entry.chatCardID { markChatCardUndone(cardID) }
             updateMarginRecommendation(for: selectedMonth)
             recalculateBalance(for: selectedMonth)
             await reconcileReminders()

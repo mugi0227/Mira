@@ -49,10 +49,7 @@ struct AdjustmentDetailSheet: View {
             }
             .miraScreenBackground(palette)
             .navigationTitle("日程調整")
-            .task(id: session.displacedCandidates.map(\.id)) {
-                replacements = isOpen ? store.replacementOptions(for: session) : []
-                selectedReplacementIDs = Set(replacements.prefix(session.displacedCandidates.count).map(\.id))
-            }
+            .task(id: session.displacedCandidates.map(\.id)) { loadReplacements() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } }
@@ -217,6 +214,11 @@ struct AdjustmentDetailSheet: View {
 
     private var isOpen: Bool { session.status == .draft || session.status == .waiting }
 
+    private func loadReplacements() {
+        replacements = isOpen ? store.replacementOptions(for: session) : []
+        selectedReplacementIDs = Set(replacements.prefix(session.displacedCandidates.count).map(\.id))
+    }
+
     private func reschedule() {
         store.startScheduling(for: session)
         dismiss()
@@ -272,8 +274,9 @@ struct AdjustmentDetailSheet: View {
             ) {
                 isReplacing = true
                 Task {
-                    await store.replaceDisplacedCandidates(
+                    let saved = await store.replaceDisplacedCandidates(
                         in: session, with: replacements.filter { selectedReplacementIDs.contains($0.id) })
+                    if !saved { loadReplacements() }
                     isReplacing = false
                 }
             }

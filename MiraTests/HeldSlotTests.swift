@@ -111,6 +111,111 @@ final class HeldSlotTests: XCTestCase {
         XCTAssertFalse(session.generatedMessage.contains("同僚との食事"), "Never tell a friend what took the date")
     }
 
+    func testOvernightEventWarnsBeforeTakingTheNextMorning() throws {
+        let store = try makeStore()
+        let session = adjustment("朝ごはん", days: [])
+        session.candidates = [candidate(day: 11, from: 9, to: 11, band: .morning)]
+        insert(session, in: store)
+        let event = TestFixtures.event(title: "夜行バス", day: 10, hour: 23, duration: 11)
+        XCTAssertTrue(store.eventEntryConflicts(for: event).contains { $0.contains("朝ごはん") })
+        XCTAssertTrue(store.commitAdvisedEvent(event, impact: .none, resolution: .exception))
+        XCTAssertEqual(session.candidates.map(\.status), [.released])
+    }
+
+    func testChatCardAsksAgainWhenADateWasHeldAfterItAppearedAndCanBeUndone() async throws {
+        let store = try makeStore()
+        let start = TestFixtures.date(day: 10, hour: 18)
+        let result = await store.toolProposeEvent(title: "ごはん", start: start, end: start.addingTimeInterval(7200), isAllDay: false)
+        let card = try XCTUnwrap(result.card)
+        let message = ChatMessage(role: .assistant, text: "案", cards: [card])
+        store.chatMessages = [message]
+        let session = adjustment("美術館", days: [10])
+        insert(session, in: store)
+
+        XCTAssertFalse(store.applyChatCard(messageID: message.id, cardID: card.id))
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertEqual(session.candidates.map(\.status), [.held])
+        guard case .eventProposal(let updated)? = store.chatMessages.first?.cards.first else {
+            return XCTFail("Expected an event proposal")
+        }
+        XCTAssertEqual(updated.state, .pending)
+        XCTAssertTrue(updated.conflicts.contains { $0.contains("美術館") })
+
+        XCTAssertTrue(store.applyChatCard(messageID: message.id, cardID: card.id))
+        XCTAssertEqual(session.candidates.map(\.status), [.released])
+        XCTAssertEqual(store.undoEntry?.chatCardID, card.id)
+
+        await store.undoLastCalendarMutation()
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertEqual(session.candidates.map(\.status), [.held])
+        guard case .eventProposal(let undone)? = store.chatMessages.first?.cards.first else {
+            return XCTFail("Expected an event proposal")
+        }
+        XCTAssertEqual(undone.state, .undone)
+    }
+
+    func testUnsentReplacementStillWithdrawsEveryDateTheOtherPersonSaw() async throws {
+        let store = try makeStore()
+        let base = Calendar.mira.startOfDay(for: store.now)
+        let first = store.candidate(on: base.addingDays(5), band: .evening, duration: .short)
+        let second = store.candidate(on: base.addingDays(7), band: .evening, duration: .short)
+        let session = AdjustmentEntity(title: "美術館", status: .draft, candidates: [first, second], generatedMessage: "")
+        insert(session, in: store)
+        let sent = await store.markAdjustmentSent(session)
+        XCTAssertTrue(sent)
+
+        for lost in [first, second] {
+            var event = TestFixtures.event(title: "仕事", day: 10)
+            event.startDate = lost.startDate
+            event.endDate = lost.endDate
+            XCTAssertTrue(store.commitAdvisedEvent(event, impact: .none, resolution: .exception))
+            let pick = try XCTUnwrap(store.replacementOptions(for: session).first)
+            let replaced = await store.replaceDisplacedCandidates(in: session, with: [pick])
+            XCTAssertTrue(replaced)
+            XCTAssertEqual(session.status, .draft)
+        }
+        let withdrawn = session.generatedMessage.components(separatedBy: "代わりに").first ?? ""
+        XCTAssertTrue(withdrawn.contains(HoldMessage.lines([first, second])))
+
+        // Once the follow-up is sent, those dates are settled.
+        let followedUp = await store.markAdjustmentSent(session)
+        XCTAssertTrue(followedUp)
+        XCTAssertEqual(session.sentOffers.last?.map(\.id), session.heldCandidates.map(\.id))
+        // Taking the mark back returns to what the other person really has.
+        let reverted = await store.markAdjustmentUnsent(session)
+        XCTAssertTrue(reverted)
+        XCTAssertEqual(session.sentOffers.last?.map(\.id), [first.id, second.id])
+    }
+
+    func testOpenDatesAvoidHoldsWhoseBandHasAnotherName() throws {
+        let store = try makeStore()
+        let day = Calendar.mira.startOfDay(for: TestFixtures.date(day: 12))
+        let afternoon = store.candidate(on: day, band: .secondHalf, duration: .halfDay)
+        let values = SchedulingRecommendationEngine().recommendations(
+            title: "お茶", dateRange: DateInterval(start: day, end: day.addingDays(1)), duration: .short,
+            timeBands: [.midday], items: [], heldCandidates: [afternoon], baseRules: [])
+        XCTAssertEqual(values.map(\.conflicts.isEmpty), [false, true])
+    }
+
+    func testReplacementIsRefusedWhenAnotherPlanTookItMeanwhile() async throws {
+        let store = try makeStore()
+        let base = Calendar.mira.startOfDay(for: store.now)
+        let lost = store.candidate(on: base.addingDays(5), band: .evening, duration: .short)
+        let session = AdjustmentEntity(title: "美術館", status: .draft, candidates: [lost], generatedMessage: "")
+        insert(session, in: store)
+        var event = TestFixtures.event(title: "仕事", day: 10)
+        event.startDate = lost.startDate
+        event.endDate = lost.endDate
+        XCTAssertTrue(store.commitAdvisedEvent(event, impact: .none, resolution: .exception))
+        let pick = try XCTUnwrap(store.replacementOptions(for: session).first)
+        insert(AdjustmentEntity(title: "映画", status: .draft,
+            candidates: [store.candidate(on: pick.day, band: pick.timeBand, duration: pick.durationBucket)], generatedMessage: ""), in: store)
+        let saved = await store.replaceDisplacedCandidates(in: session, with: [pick])
+        XCTAssertFalse(saved)
+        XCTAssertTrue(session.heldCandidates.isEmpty)
+        XCTAssertEqual(session.displacedCandidates.count, 1)
+    }
+
     func testMemoDoesNotTakeAHeldDate() throws {
         let store = try makeStore()
         let session = adjustment("カフェ", days: [10])

@@ -52,13 +52,12 @@ struct SchedulingRecommendationEngine: Sendable {
                     conflicts.append("守っている余白「\(marginOverlaps[0].title)」を使います")
                 }
 
-                let heldOverlaps = heldCandidates.filter { held in
-                    guard held.status == .held else { return false }
-                    if !calendar.isDate(held.startDate, inSameDayAs: day) { return false }
-                    if let heldBand = held.schedulingTimeBand {
-                        return heldBand == band || heldBand == .allDay || band == .allDay
-                    }
-                    return held.interval.intersects(interval)
+                // Same rule as the contested list, so an "open" date never becomes contested.
+                let slot = CandidateSlotSnapshot(
+                    startDate: interval.start, endDate: interval.end, timeOfDay: band.legacyTimeOfDay,
+                    schedulingTimeBand: band, durationBucket: duration, exactTimeKnown: false)
+                let heldOverlaps = heldCandidates.filter {
+                    $0.status == .held && $0.contends(with: slot, calendar: calendar)
                 }
                 if !heldOverlaps.isEmpty {
                     score -= 45

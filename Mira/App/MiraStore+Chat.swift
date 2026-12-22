@@ -125,8 +125,16 @@ extension MiraStore {
             guard proposal.state == .pending else { return false }
             // Re-check against the calendar as it is now, not as it was when proposed.
             let impact = previewImpact(for: proposal.event)
+            let conflicts = chatConflicts(for: proposal.event)
+            guard conflicts == proposal.conflicts, sameMargins(impact, proposal.impact) else {
+                proposal.impact = impact
+                proposal.conflicts = conflicts
+                askAgain(messageID: messageID, card: .eventProposal(proposal))
+                return false
+            }
             let saved = commitAdvisedEvent(proposal.event, impact: impact, resolution: .exception)
             guard saved else { return false }
+            undoEntry?.chatCardID = proposal.id
             proposal.state = .applied
             replaceChatCard(messageID: messageID, with: .eventProposal(proposal))
             persistChat()
@@ -141,7 +149,15 @@ extension MiraStore {
                 }
                 var preview = proposal.preview
                 preview.impact = previewImpact(for: preview.after, excludingItemID: preview.itemID)
+                preview.conflicts = chatConflicts(for: preview.after, excludingItemID: preview.itemID)
+                guard preview.conflicts == proposal.preview.conflicts,
+                      sameMargins(preview.impact, proposal.preview.impact) else {
+                    proposal.preview = preview
+                    askAgain(messageID: messageID, card: .moveProposal(proposal))
+                    return false
+                }
                 try commitChange(preview, to: entity, undoTitle: "予定の移動")
+                undoEntry?.chatCardID = proposal.id
                 proposal.state = .applied
                 replaceChatCard(messageID: messageID, with: .moveProposal(proposal))
                 persistChat()
@@ -155,6 +171,40 @@ extension MiraStore {
         default:
             return false
         }
+    }
+
+    /// Every overlap, untruncated: approving a card may take these dates away
+    /// from other plans, so none of them can hide behind "ほか1件".
+    private func chatConflicts(for event: CalendarItemSnapshot, excludingItemID: UUID? = nil) -> [String] {
+        var seen: Set<String> = []
+        return eventEntryConflictDetails(for: event, excludingItemID: excludingItemID)
+            .map(\.text).filter { seen.insert($0).inserted }
+    }
+
+    private func sameMargins(_ lhs: ScheduleImpact, _ rhs: ScheduleImpact) -> Bool {
+        Set(lhs.overlappingMargins.map(\.id)) == Set(rhs.overlappingMargins.map(\.id))
+    }
+
+    private func askAgain(messageID: UUID, card: ChatCard) {
+        replaceChatCard(messageID: messageID, with: card)
+        persistChat()
+        toast = "予定の状況が変わりました。カードの内容をもう一度確認してください"
+    }
+
+    func markChatCardUndone(_ cardID: UUID) {
+        guard let message = chatMessages.first(where: { $0.cards.contains { $0.id == cardID } }),
+              let card = message.cards.first(where: { $0.id == cardID }) else { return }
+        switch card {
+        case .eventProposal(var proposal):
+            proposal.state = .undone
+            replaceChatCard(messageID: message.id, with: .eventProposal(proposal))
+        case .moveProposal(var proposal):
+            proposal.state = .undone
+            replaceChatCard(messageID: message.id, with: .moveProposal(proposal))
+        default:
+            return
+        }
+        persistChat()
     }
 
     func dismissChatCard(messageID: UUID, cardID: UUID) {
@@ -253,7 +303,7 @@ extension MiraStore {
         var event = await prepareEvent(title: cleanTitle.isEmpty ? "予定" : cleanTitle, startDate: start, endDate: safeEnd, isAllDay: isAllDay, isImportant: false)
         event.colorTag = suggestedColor(forTitle: event.title)
         let impact = previewImpact(for: event)
-        let conflicts = eventEntryConflicts(for: event)
+        let conflicts = chatConflicts(for: event)
         let proposal = ChatEventProposal(event: event, impact: impact, conflicts: conflicts)
         var notes = conflicts
         if !impact.overlappingMargins.isEmpty {
@@ -288,7 +338,7 @@ extension MiraStore {
         after.startDate = newStart
         after.endDate = newStart.addingTimeInterval(item.endDate.timeIntervalSince(item.startDate))
         let impact = previewImpact(for: after, excludingItemID: item.id)
-        let conflicts = eventEntryConflicts(for: after, excludingItemID: item.id)
+        let conflicts = chatConflicts(for: after, excludingItemID: item.id)
         let preview = ChangePreview(caseID: item.conversationCaseID, itemID: item.id, title: item.title,
             before: item, after: after, conflicts: conflicts, impact: impact)
         let summary = "移動案：\(item.title) \(ChatAnswer.date(item.startDate)) → \(ChatAnswer.date(newStart))。"

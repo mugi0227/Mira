@@ -65,11 +65,10 @@ extension MiraStore {
 
         for session in adjustments where session.status == .draft || session.status == .waiting {
             guard let updated = released(session.candidates, caseID: session.conversationCaseID) else { continue }
+            session.rememberSentOffer()
             session.candidates = updated
-            // Nothing has been sent yet, so the text can simply stop offering the date.
-            if session.status == .draft {
-                session.generatedMessage = DemoSeeder.message(title: session.title, candidates: updated)
-            }
+            // The text has not been sent yet, so it can be rewritten.
+            if session.status == .draft { session.refreshMessage(now: now) }
             syncCase(session.conversationCaseID, candidates: updated, note: "「\(event.title)」が入ったので、重なる候補を外しました")
             titles.append(session.title)
         }
@@ -117,25 +116,25 @@ extension MiraStore {
     @discardableResult
     func replaceDisplacedCandidates(in session: AdjustmentEntity, with picks: [CandidateRecommendation]) async -> Bool {
         guard session.status == .draft || session.status == .waiting else { return false }
-        let displaced = session.displacedCandidates
-        guard !displaced.isEmpty else { return false }
-        let remaining = session.heldCandidates
+        guard !session.displacedCandidates.isEmpty else { return false }
         let added = picks.map { candidate(on: $0.day, band: $0.timeBand, duration: $0.durationBucket) }
+        // The options may have been on screen while another plan took the date.
+        let others = heldCandidates(excluding: session.id)
+        guard added.allSatisfy({
+            ConflictEngine().conflicts(candidate: $0, events: items, otherCandidates: others).isEmpty
+        }) else {
+            toast = "選んだ日に別の予定が入りました。もう一度選んでください"
+            return false
+        }
+        session.rememberSentOffer()
         let updated = session.candidates.map { slot -> CandidateSlotSnapshot in
             var copy = slot
             copy.displacedBy = nil
             return copy
         } + added
         session.candidates = updated
-        if session.status == .waiting {
-            session.generatedMessage = HoldMessage.replacement(
-                title: session.title, taken: displaced, added: added, remaining: remaining)
-            session.status = .draft
-        } else {
-            session.generatedMessage = updated.contains { $0.status == .held }
-                ? DemoSeeder.message(title: session.title, candidates: updated)
-                : "候補日はこれから探します。"
-        }
+        session.status = .draft
+        session.refreshMessage(now: now)
         if session.responseDeadline.map({ $0 <= now }) ?? true {
             session.responseDeadline = HoldDeadline.suggested(for: updated, now: now)
         }
@@ -170,5 +169,18 @@ extension AdjustmentEntity {
     /// Dates another plan took that have not been followed up yet.
     var displacedCandidates: [CandidateSlotSnapshot] {
         candidates.filter { $0.status == .released && $0.displacedBy != nil }
+    }
+
+    /// Plans marked as sent before offers were recorded have no baseline yet.
+    /// Call before changing the dates of a plan that may already be sent.
+    func rememberSentOffer() {
+        guard status == .waiting, sentOffers.isEmpty else { return }
+        sentOffers = [heldCandidates + displacedCandidates]
+    }
+
+    @MainActor
+    func refreshMessage(now: Date) {
+        generatedMessage = HoldMessage.next(
+            title: title, candidates: candidates, sent: sentOffers.last ?? [], now: now)
     }
 }

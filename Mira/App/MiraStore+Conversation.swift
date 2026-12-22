@@ -416,9 +416,10 @@ extension MiraStore {
                   let existing = adjustments.first(where: { $0.id == adjustmentID }) {
             existing.title = draft.title
             existing.contactName = draft.person
+            existing.rememberSentOffer()
             existing.status = .draft
             existing.candidates = candidates
-            existing.generatedMessage = message
+            existing.refreshMessage(now: now)
             if existing.responseDeadline.map({ $0 <= now }) ?? true {
                 existing.responseDeadline = HoldDeadline.suggested(for: candidates, now: now)
             }

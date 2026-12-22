@@ -6,6 +6,7 @@ extension MiraStore {
     func markAdjustmentSent(_ session: AdjustmentEntity) async -> Bool {
         guard session.status == .draft, !session.candidates.isEmpty else { return false }
         session.status = .waiting
+        session.sentOffers.append(session.heldCandidates)
         if let caseEntity = conversationCase(id: session.conversationCaseID) {
             caseEntity.status = .waiting
             caseEntity.appendTurn(role: .user, text: "相手へ送信済み", at: now)
@@ -28,6 +29,9 @@ extension MiraStore {
     func markAdjustmentUnsent(_ session: AdjustmentEntity) async -> Bool {
         guard session.status == .waiting else { return false }
         session.status = .draft
+        // That text never went out, so compare with the one before it.
+        _ = session.sentOffers.popLast()
+        if !session.displacedCandidates.isEmpty { session.refreshMessage(now: now) }
         if let caseEntity = conversationCase(id: session.conversationCaseID) {
             caseEntity.status = .active
         }
