@@ -28,12 +28,13 @@ final class CalendarEventEditingUITests: XCTestCase {
         edit.tap()
 
         let titleField = app.textFields.matching(NSPredicate(format: "value == %@", title)).firstMatch
-        let hasEditor = titleField.waitForExistence(timeout: 5)
+        // The system editor loads out of process; on a busy CI simulator one lookup alone can take several seconds.
+        let hasEditor = titleField.waitForExistence(timeout: 30)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = hasEditor ? "calendar-event-editor" : "calendar-event-editor-missing"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        XCTAssertTrue(hasEditor, "The native editor should present the selected event on the first tap")
+        XCTAssertTrue(hasEditor, "The native editor should present the selected event on the first tap\n\(app.debugDescription)")
 
         titleField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         titleField.typeText(" updated")
@@ -159,6 +160,9 @@ final class CalendarEventEditingUITests: XCTestCase {
         XCTAssertTrue(event.waitForExistence(timeout: 5))
         let home = app.scrollViews["homeScroll"]
         for _ in 0..<4 where !event.isHittable { home.swipeUp() }
+        // The day's agenda scrolls on its own, so a busy day can keep the event below its visible rows.
+        let agenda = app.scrollViews["selectedDayEventScroll"]
+        for _ in 0..<4 where !event.isHittable && agenda.exists { agenda.swipeUp() }
         XCTAssertTrue(event.isHittable)
         event.tap()
         XCTAssertTrue(app.navigationBars["詳細"].waitForExistence(timeout: 5))
