@@ -140,63 +140,65 @@ final class MiraStyleUITests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "pixelCat", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
     }
 
-    func testCenterChatReturnsToSelectedTab() {
+    func testChatIsARegularTabBesideTheOthers() {
         app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
         launchHome()
         let bar = app.tabBars.firstMatch
         XCTAssertTrue(bar.exists)
-        let chat = bar.buttons["チャット"]
-        let orderedButtons = ["ホーム", "調整", "チャット", "マイ余白", "設定"]
+        let chat = app.miraChatButton
+        let orderedButtons = ["カレンダー", "調整", "余白", "Mira"]
+        XCTAssertEqual(bar.buttons.count, orderedButtons.count)
         for (left, right) in zip(orderedButtons, orderedButtons.dropFirst()) {
             XCTAssertLessThan(bar.buttons[left].frame.midX, bar.buttons[right].frame.midX)
         }
-        capture("centerchat-home")
-        for tab in ["ホーム", "調整", "マイ余白", "設定"] {
+        capture("tabs-home")
+        for tab in ["カレンダー", "調整", "余白"] {
             let selected = bar.buttons[tab]
             selected.tap()
             XCTAssertTrue(selected.isSelected)
-            if tab == "調整" { capture("centerchat-adjustments") }
+            if tab == "調整" { capture("tabs-adjustments") }
             XCTAssertTrue(chat.isHittable)
             chat.tap()
             let input = app.descendants(matching: .any)["miraChatInput"]
             XCTAssertTrue(input.waitForExistence(timeout: 5))
-            if tab == "ホーム" { capture("centerchat-sheet") }
-            app.buttons["閉じる"].tap()
-            XCTAssertTrue(chat.waitForExistence(timeout: 5))
-            XCTAssertTrue(selected.isSelected)
+            XCTAssertTrue(chat.isSelected)
+            XCTAssertTrue(selected.isHittable, "Chat must not cover the tabs")
+            XCTAssertLessThanOrEqual(input.frame.maxY, bar.frame.minY)
+            if tab == "カレンダー" { capture("tabs-mira") }
         }
     }
 
-    func testDisablingAssistantRestoresFourTabs() {
+    func testDisablingAssistantRemovesTheMiraTab() {
         app.launchArguments = ["-ui-testing", "-reset-demo", "-ui-theme", "softMinimal", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
         launchHome()
         let bar = app.tabBars.firstMatch
-        XCTAssertEqual(bar.buttons.count, 5)
-        bar.buttons["設定"].tap()
+        XCTAssertEqual(bar.buttons.count, 4)
+        app.openSettings()
         let toggle = app.switches["案内役を表示"]
         for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
         XCTAssertTrue(toggle.isHittable)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertTrue(app.miraChatButton.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(bar.buttons.count, 4)
-        for tab in ["ホーム", "調整", "マイ余白", "設定"] {
+        XCTAssertEqual(bar.buttons.count, 3)
+        for tab in ["カレンダー", "調整", "余白"] {
             XCTAssertTrue(bar.buttons[tab].isHittable)
         }
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 5))
-        XCTAssertEqual(bar.buttons.count, 5)
+        XCTAssertEqual(bar.buttons.count, 4)
     }
 
-    func testPendingChatRequestOpensSheet() {
+    func testPendingChatRequestOpensMiraTab() {
         launchHome()
         app.terminate()
         app.launchArguments.removeAll { $0 == "-reset-demo" }
         app.launchArguments += ["-mira.open-chat.pending", "YES"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["miraChatInput"].waitForExistence(timeout: 12))
-        app.buttons["閉じる"].tap()
-        XCTAssertTrue(app.tabBars.buttons["ホーム"].isSelected)
+        XCTAssertTrue(app.miraChatButton.isSelected)
+        app.openCalendar()
+        XCTAssertTrue(app.tabBars.buttons["カレンダー"].isSelected)
     }
 
     func testCalendarUsesFullWidthWithSmallEvenInsets() {
@@ -233,7 +235,7 @@ final class MiraStyleUITests: XCTestCase {
     func testNextStepCardKeepsTextAwayFromCornersAndOpensEvent() {
         launchHome()
         let card = app.descendants(matching: .any)["homeNextStepCard"].firstMatch
-        for _ in 0..<4 where !card.isHittable || card.frame.maxY > app.tabBars.buttons["ホーム"].frame.minY {
+        for _ in 0..<4 where !card.isHittable || card.frame.maxY > app.tabBars.buttons["カレンダー"].frame.minY {
             app.swipeUp()
         }
         XCTAssertTrue(card.exists)
@@ -276,7 +278,7 @@ final class MiraStyleUITests: XCTestCase {
 
     func testNativeTabsKeepSelectionAndNavigationOnCatSkin() {
         launchHome()
-        for tab in ["調整", "マイ余白", "設定", "ホーム"] {
+        for tab in ["調整", "余白", "Mira", "カレンダー"] {
             let button = app.tabBars.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
@@ -324,8 +326,7 @@ final class MiraStyleUITests: XCTestCase {
             capture("\(theme)-day")
             app.navigationBars.buttons.firstMatch.tap()
 
-            app.tabBars.buttons["設定"].tap()
-            XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 5))
+            app.openSettings()
             capture("\(theme)-settings")
             app.terminate()
         }
@@ -549,7 +550,7 @@ final class MiraStyleUITests: XCTestCase {
         let suggestions = app.buttons.matching(identifier: "chatSuggestion")
         XCTAssertGreaterThan(suggestions.count, 0)
         XCTAssertGreaterThanOrEqual(suggestions.firstMatch.frame.height, 44)
-        XCTAssertTrue(app.buttons["閉じる"].isHittable)
+        XCTAssertTrue(app.tabBars.buttons["カレンダー"].isHittable)
         let apply = app.buttons["selfTimeApply"].firstMatch
         let dismiss = app.buttons["selfTimeDismiss"].firstMatch
         for _ in 0..<6 where !dismiss.isHittable { app.scrollViews.firstMatch.swipeUp() }
@@ -567,7 +568,7 @@ final class MiraStyleUITests: XCTestCase {
         let input = app.descendants(matching: .any)["miraChatInput"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         XCTAssertTrue(input.isHittable)
-        XCTAssertTrue(app.buttons["閉じる"].isHittable)
+        XCTAssertTrue(app.tabBars.buttons["カレンダー"].isHittable)
         let apply = app.buttons["selfTimeApply"].firstMatch
         for _ in 0..<6 where !apply.isHittable {
             app.scrollViews.firstMatch.swipeUp()
@@ -645,7 +646,7 @@ final class MiraStyleUITests: XCTestCase {
             timedLabels.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         }
         XCTAssertEqual(timedLabels.value as? String, "1")
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         let today = app.buttons["calendar-date-2026-09-01"]
         waitUntilStableAndHittable(today)
         today.tap()
@@ -704,12 +705,12 @@ final class MiraStyleUITests: XCTestCase {
     }
 
     private func openColorStyles() {
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
         let colors = app.buttons["appColorSettings"].firstMatch
         let list = app.collectionViews.firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         let navigationBar = app.navigationBars.firstMatch
-        let settingsTab = app.tabBars.buttons["設定"]
+        let settingsTab = app.tabBars.firstMatch
         for _ in 0..<6 {
             if colors.exists {
                 if colors.frame.minY >= navigationBar.frame.maxY + 8,

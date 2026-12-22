@@ -47,6 +47,7 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let palette: MiraThemePalette
+    var onOpenSettings: () -> Void = {}
 
     @State private var selectedItem: CalendarItemSnapshot?
     @State private var selectedTentative: CalendarTentativeEntry?
@@ -141,6 +142,9 @@ struct HomeView: View {
                 addMenu
             }
             if !isFriendView {
+                ToolbarItem(placement: .topBarTrailing) {
+                    settingsButton
+                }
                 ToolbarItem(placement: .principal) {
                     goalMeter(nudge: nudge)
                 }
@@ -218,6 +222,7 @@ struct HomeView: View {
                     .padding(.trailing, 6)
                 friendViewButton.labelStyle(.iconOnly)
                 addMenu
+                settingsButton
             }
             .gesture(MonthHeaderPan(isEnabled: vertical) { translation in
                 pageMonth(primary: translation.y, secondary: translation.x)
@@ -425,7 +430,7 @@ struct HomeView: View {
                         .foregroundStyle(palette.secondaryText)
                 }
             } else {
-                Label(store.assistantEnabled ? "誘いや思いつきは「チャット」でMiraに相談" : "右上の＋から予定や余白を追加できます", systemImage: "leaf")
+                Label(store.assistantEnabled ? "誘いや思いつきは「Mira」に相談" : "右上の＋から予定や余白を追加できます", systemImage: "leaf")
                     .font(.subheadline)
                     .foregroundStyle(palette.secondaryText)
             }
@@ -691,6 +696,18 @@ struct HomeView: View {
             hasher.combine(rule.endMinute)
         }
         return hasher.finalize()
+    }
+
+    private var settingsButton: some View {
+        Button(action: onOpenSettings) {
+            Image(systemName: "gearshape")
+                .font(.headline)
+                .foregroundStyle(palette.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("設定")
+        .accessibilityIdentifier("homeSettingsButton")
     }
 
     private var addMenu: some View {

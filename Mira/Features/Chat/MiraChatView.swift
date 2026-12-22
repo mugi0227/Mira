@@ -5,7 +5,6 @@ import UIKit
 /// that only change the calendar when tapped.
 struct MiraChatView: View {
     @Environment(MiraStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let palette: MiraThemePalette
@@ -46,6 +45,8 @@ struct MiraChatView: View {
                     }
                     .animation(MiraMotion.selection(reduceMotion: reduceMotion), value: store.chatMessages.map(\.id))
                     .id("chat-content")
+                    // The keyboard covers the tab bar; any tap in the conversation puts it away.
+                    .simultaneousGesture(TapGesture().onEnded { isInputFocused = false })
                 }
                 .accessibilityIdentifier("miraChatTranscript")
                 .scrollBounceBehavior(.basedOnSize)
@@ -82,7 +83,7 @@ struct MiraChatView: View {
             .navigationTitle("Mira")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     if !store.chatMessages.isEmpty {
                         Button {
                             store.resetChat()
@@ -93,14 +94,12 @@ struct MiraChatView: View {
                         .disabled(store.isChatResponding)
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("閉じる") { dismiss() }
-                }
             }
         }
         .environment(\.dynamicTypeSize, usesLargeText ? .accessibility5 : dynamicTypeSize)
         .tint(palette.accent)
-        .presentationDragIndicator(.visible)
+        .onAppear { store.isChatVisible = true }
+        .onDisappear { store.isChatVisible = false }
     }
 
     private var welcome: some View {

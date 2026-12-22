@@ -33,7 +33,7 @@ final class HomeNudgeBannerUITests: XCTestCase {
         friendMode.tap()
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
 
-        app.buttons["設定"].firstMatch.tap()
+        app.openSettings()
         let picker = app.buttons["marginNudgeThresholdPicker"]
         for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
         XCTAssertTrue(picker.isHittable)
@@ -43,7 +43,7 @@ final class HomeNudgeBannerUITests: XCTestCase {
         let off = app.buttons["オフ"]
         XCTAssertTrue(off.waitForExistence(timeout: 5))
         off.tap()
-        app.buttons["ホーム"].firstMatch.tap()
+        app.openCalendar()
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
         XCTAssertFalse(hasWarning)
         XCTAssertEqual(element("monthCalendar").frame.minY, initialCalendarTop, accuracy: 1)

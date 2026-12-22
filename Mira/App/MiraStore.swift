@@ -45,6 +45,8 @@ final class MiraStore {
     @ObservationIgnored var chatHistoryRestored = false
     var selfTimeLog = SelfTimeLog()
     var hasUnreadMiraSuggestion = false
+    /// Chat cards carry their own undo, so floating banners stay out of the way there.
+    var isChatVisible = false
     var trendSuggestionsEnabled = true
     @ObservationIgnored var selfTimeLogLoaded = false
     @ObservationIgnored var lastWidgetSignature: Int?

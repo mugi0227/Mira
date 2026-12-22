@@ -11,7 +11,7 @@ final class OneLineCatSkinUITests: XCTestCase {
 
     func testSwitchingToOneLineCatShowsTheFullCat() {
         launchHome()
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
         let skinRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "スキン")).firstMatch
         XCTAssertTrue(skinRow.waitForExistence(timeout: 5))
         skinRow.tap()
@@ -27,18 +27,18 @@ final class OneLineCatSkinUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "One-line Cat")).firstMatch.waitForExistence(timeout: 5))
         capture("oneline-settings")
 
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 5))
         capture("oneline-home")
 
-        app.tabBars.buttons["マイ余白"].tap()
+        app.tabBars.buttons["余白"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["oneLineCat"].firstMatch.waitForExistence(timeout: 5))
         capture("oneline-margins")
 
         app.tabBars.buttons["調整"].tap()
         capture("oneline-adjustments")
 
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         app.miraChatButton.tap()
         XCTAssertTrue(app.descendants(matching: .any)["miraChatInput"].waitForExistence(timeout: 5))
         capture("oneline-chat")
@@ -49,7 +49,7 @@ final class OneLineCatSkinUITests: XCTestCase {
         launchHome()
         selectOneLineCat()
 
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         let companion = app.miraChatButton
         XCTAssertTrue(companion.waitForExistence(timeout: 5))
 
@@ -67,7 +67,7 @@ final class OneLineCatSkinUITests: XCTestCase {
     }
 
     private func selectOneLineCat() {
-        app.tabBars.buttons["設定"].tap()
+        app.openSettings()
         let skinRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "スキン")).firstMatch
         XCTAssertTrue(skinRow.waitForExistence(timeout: 5))
         skinRow.tap()

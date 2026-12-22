@@ -8,7 +8,7 @@ struct MainTabView: View {
     let palette: MiraThemePalette
 
     @State private var selectedTab: MiraTab = .home
-    @State private var showChat = false
+    @State private var showSettings = false
     @State private var reminderAdjustment: AdjustmentEntity?
     @State private var reminderInvitation: PendingInvitationEntity?
     @AppStorage("mira.ui.pendingReminderDestination") private var pendingReminderRawValue = ""
@@ -17,12 +17,19 @@ struct MainTabView: View {
         VStack(spacing: 0) {
             TabView(selection: tabSelectionBinding) {
                 NavigationStack {
-                    HomeView(palette: palette)
+                    HomeView(palette: palette, onOpenSettings: { showSettings = true })
+                        .navigationDestination(isPresented: $showSettings) {
+                            SettingsView(palette: palette)
+                                .toolbar(.visible, for: .navigationBar)
+                                .anchorPreference(key: MiraOverlayLayoutKey.self, value: .bottom) {
+                                    $0
+                                }
+                        }
                         .anchorPreference(key: MiraOverlayLayoutKey.self, value: .bottom) {
                             $0
                         }
                 }
-                .tabItem { Label("ホーム", systemImage: "calendar") }
+                .tabItem { Label("カレンダー", systemImage: "calendar") }
                 .tag(MiraTab.home.rawValue)
                 .toolbar(.visible, for: .tabBar)
 
@@ -36,47 +43,35 @@ struct MainTabView: View {
                 .tag(MiraTab.adjustments.rawValue)
                 .toolbar(.visible, for: .tabBar)
 
-                if store.assistantEnabled {
-                    Color.clear
-                        .tabItem { Label("チャット", systemImage: "bubble.left.and.text.bubble.right") }
-                        .tag("chat")
-                        .badge(chatNeedsAttention ? "" : nil as String?)
-                        .toolbar(.visible, for: .tabBar)
-                }
-
                 NavigationStack {
                     MarginsView(palette: palette)
                         .anchorPreference(key: MiraOverlayLayoutKey.self, value: .bottom) {
                             $0
                         }
                 }
-                .tabItem { Label("マイ余白", systemImage: "leaf") }
+                .tabItem { Label("余白", systemImage: "leaf") }
                 .tag(MiraTab.margins.rawValue)
                 .toolbar(.visible, for: .tabBar)
 
-                NavigationStack {
-                    SettingsView(palette: palette)
-                        .anchorPreference(key: MiraOverlayLayoutKey.self, value: .bottom) {
-                            $0
-                        }
+                if store.assistantEnabled {
+                    MiraChatView(palette: palette)
+                        .tabItem { Label("Mira", systemImage: "bubble.left.and.text.bubble.right") }
+                        .tag(MiraTab.chat.rawValue)
+                        .badge(chatNeedsAttention ? "" : nil as String?)
+                        .toolbar(.visible, for: .tabBar)
                 }
-                .tabItem { Label("設定", systemImage: "gearshape") }
-                .tag(MiraTab.settings.rawValue)
-                .toolbar(.visible, for: .tabBar)
             }
             .tint(palette.accent)
         }
         .background(palette.background)
-        .sheet(isPresented: $showChat) {
-            MiraChatView(palette: palette)
-        }
         .onReceive(NotificationCenter.default.publisher(for: .miraOpenChat)) { _ in
-            showChat = true
+            openChat()
         }
         .task {
-            if UserDefaults.standard.bool(forKey: MiraStore.openChatRequestKey) {
-                showChat = true
-            }
+            if UserDefaults.standard.bool(forKey: MiraStore.openChatRequestKey) { openChat() }
+        }
+        .onChange(of: store.assistantEnabled) { _, enabled in
+            if !enabled, selectedTab == .chat { selectedTab = .home }
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             Task { await store.refreshDeviceCalendar() }
@@ -136,13 +131,17 @@ struct MainTabView: View {
         Binding(
             get: { selectedTab.rawValue },
             set: { selection in
-                if selection == "chat" {
-                    showChat = true
-                } else if let tab = MiraTab(rawValue: selection) {
-                    selectedTab = tab
-                }
+                guard let tab = MiraTab(rawValue: selection) else { return }
+                // Tapping the calendar tab again always comes back to the calendar.
+                if tab == .home, selectedTab == .home { showSettings = false }
+                selectedTab = tab
             }
         )
+    }
+
+    private func openChat() {
+        guard store.assistantEnabled else { return }
+        selectedTab = .chat
     }
 
     @MainActor
@@ -192,7 +191,7 @@ struct MainTabView: View {
             store.activeDeclineDraft != nil || store.pendingChangePreview != nil ||
             store.pendingEventCreationPreview != nil || store.presentedEventForm != nil ||
             (store.isRebalanceProposalPresented && store.activeRebalanceProposal != nil) ||
-            showChat || reminderAdjustment != nil || reminderInvitation != nil { return true }
+            reminderAdjustment != nil || reminderInvitation != nil { return true }
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .filter({ $0.activationState == .foregroundActive })
@@ -258,5 +257,5 @@ struct MainTabView: View {
 }
 
 private enum MiraTab: String {
-    case home, adjustments, margins, settings
+    case home, adjustments, margins, chat
 }

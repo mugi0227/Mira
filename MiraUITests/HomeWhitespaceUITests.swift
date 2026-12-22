@@ -126,8 +126,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertEqual(element("whitespace-2026-09-06").label, "余白 16時間、100パーセント")
         capture("whitespace-meter-remaining")
 
-        let tabs = app.tabBars.firstMatch
-        tabs.buttons["設定"].tap()
+        app.openSettings()
         let picker = app.buttons["whitespaceMeterDirection"]
         for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
         XCTAssertTrue(picker.isHittable)
@@ -139,7 +138,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         occupiedOption.tap()
         capture("whitespace-meter-settings")
 
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertEqual(ring.label, "埋まった時間 9時間、56パーセント")
         XCTAssertEqual(element("whitespace-2026-09-06").label, "埋まった時間 0時間、0パーセント")
         capture("whitespace-meter-occupied")
@@ -155,8 +154,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         launchHome(theme: "softMinimal")
         let ring = element("whitespace-2026-09-01")
         XCTAssertEqual(ring.label, "余白 7時間、44パーセント")
-        let tabs = app.tabBars.firstMatch
-        tabs.buttons["設定"].tap()
+        app.openSettings()
         let rules = app.buttons["baseRulesSettings"]
         for _ in 0..<3 where !rules.isHittable { app.swipeUp() }
         rules.tap()
@@ -170,7 +168,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         capture("soft-minimal-sleep-rule")
         editor.buttons["保存"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertEqual(ring.label, "余白 3時間、25パーセント")
 
         app.terminate()
@@ -191,7 +189,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         XCTAssertTrue(heading.label.contains("仮の余白"))
 
         let tabs = app.tabBars.firstMatch
-        tabs.buttons["マイ余白"].tap()
+        tabs.buttons["余白"].tap()
         let tentative = app.staticTexts["仮の余白"]
         let confirm = app.buttons["この月の目標を確定"]
         XCTAssertTrue(tentative.waitForExistence(timeout: 5))
@@ -200,7 +198,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         capture("soft-minimal-tentative-goals")
         confirm.tap()
         XCTAssertTrue(tentative.waitForNonExistence(timeout: 5))
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertFalse(heading.label.contains("仮の余白"))
 
         app.terminate()
@@ -670,8 +668,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
 
-        let tabs = app.tabBars.firstMatch
-        tabs.buttons["設定"].tap()
+        openDisplaySettings()
         let heightPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "リストの高さ")).firstMatch
         for _ in 0..<6 where !heightPicker.isHittable { app.swipeUp() }
         XCTAssertTrue(heightPicker.isHittable)
@@ -679,29 +676,35 @@ final class HomeWhitespaceUITests: XCTestCase {
         let oneRow = app.buttons["予定1件分"]
         XCTAssertTrue(oneRow.waitForExistence(timeout: 5))
         oneRow.tap()
-        tabs.buttons["ホーム"].tap()
+        app.openCalendar()
         date.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertLessThan(panel.frame.height, heightForFourRows - 44)
         assertOverlayPlacement(panel)
         capture("panel-height-one-row")
 
-        tabs.buttons["設定"].tap()
-        app.buttons["常に表示"].tap()
-        tabs.buttons["ホーム"].tap()
+        openDisplaySettings()
+        let always = app.buttons["常に表示"]
+        for _ in 0..<5 where !always.isHittable { app.swipeUp() }
+        always.tap()
+        app.openCalendar()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertFalse(close.exists)
     }
 
-    private func selectTapToShow() {
-        app.tabBars.buttons["設定"].tap()
+    private func openDisplaySettings() {
+        app.openSettings()
         let settings = element("calendarDisplaySettings")
         for _ in 0..<5 where !settings.isHittable { app.swipeUp() }
         settings.tap()
+    }
+
+    private func selectTapToShow() {
+        openDisplaySettings()
         let onTap = app.buttons["タップ時に表示"]
         for _ in 0..<5 where !onTap.isHittable { app.swipeUp() }
         onTap.tap()
-        app.tabBars.buttons["ホーム"].tap()
+        app.openCalendar()
         XCTAssertTrue(element("inlineDayPanel").waitForNonExistence(timeout: 5))
     }
 

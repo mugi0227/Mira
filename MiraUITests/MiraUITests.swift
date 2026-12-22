@@ -2,7 +2,23 @@ import XCTest
 
 extension XCUIApplication {
     var miraChatButton: XCUIElement {
-        buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "miraChatButton", "チャット")).firstMatch
+        tabBars.buttons["Mira"].firstMatch
+    }
+
+    /// Back to the calendar itself, even when settings is open on top of it.
+    func openCalendar() {
+        let tab = tabBars.buttons["カレンダー"]
+        tab.tap()
+        if !buttons["homeSettingsButton"].waitForExistence(timeout: 2) { tab.tap() }
+    }
+
+    /// Settings opens from the gear at the top right of the calendar.
+    func openSettings() {
+        let gear = buttons["homeSettingsButton"]
+        if !gear.waitForExistence(timeout: 2) { openCalendar() }
+        XCTAssertTrue(gear.waitForExistence(timeout: 12))
+        gear.tap()
+        XCTAssertTrue(navigationBars["設定"].waitForExistence(timeout: 5))
     }
 }
 
@@ -22,6 +38,6 @@ final class MiraUITests: XCTestCase {
 
         XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["調整"].exists)
-        XCTAssertTrue(app.buttons["マイ余白"].exists)
+        XCTAssertTrue(app.tabBars.buttons["余白"].exists)
     }
 }

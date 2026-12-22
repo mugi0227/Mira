@@ -10,7 +10,7 @@ final class CalendarEventEditingUITests: XCTestCase {
         createDeviceEvent(title: title)
         let app = launchHome()
 
-        app.tabBars.firstMatch.buttons["設定"].tap()
+        app.openSettings()
         enable(app.switches["日常の日時を使う"])
         app.buttons["iPhoneカレンダーと接続"].tap()
         let connection = app.switches["iPhoneの予定を確認する"]
@@ -21,7 +21,7 @@ final class CalendarEventEditingUITests: XCTestCase {
         XCTAssertTrue(calendar.waitForExistence(timeout: 8))
         enable(calendar)
 
-        app.tabBars.firstMatch.buttons["ホーム"].tap()
+        app.openCalendar()
         openEvent(title, on: localDate(), in: app)
         let edit = app.navigationBars["詳細"].buttons["eventDetailEdit"]
         XCTAssertTrue(edit.isHittable)

@@ -15,9 +15,8 @@ final class CalendarImportUITests: XCTestCase {
             app.buttons["余白を置いて始める"].tap()
         }
 
-        let settingsTab = app.buttons["設定"].firstMatch
-        XCTAssertTrue(settingsTab.waitForExistence(timeout: 12))
-        settingsTab.tap()
+        XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 12))
+        app.openSettings()
 
         let importRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "古いカレンダーから移行")).firstMatch
         for _ in 0..<6 where !importRow.isHittable { app.swipeUp() }

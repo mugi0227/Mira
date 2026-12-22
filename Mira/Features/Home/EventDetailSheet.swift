@@ -386,7 +386,7 @@ struct EventDetailSheet: View {
                 }
             }
             .pickerStyle(.menu)
-            Text("この1枠の時間を変更します。これから置く余白の時間は、マイ余白の目標から設定できます。")
+            Text("この1枠の時間を変更します。これから置く余白の時間は、「余白」タブの目標から設定できます。")
                 .font(.caption)
                 .foregroundStyle(palette.secondaryText)
             PrimaryButton(title: "所要時間を変更", symbol: "clock", palette: palette) {
