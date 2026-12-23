@@ -25,6 +25,7 @@ extension MiraStore {
 
     func refreshDeviceCalendar(around month: Date? = nil, through end: Date? = nil) async {
         guard !isEmergencyStorage, !isSyncingCalendar, !demoModeEnabled else { return }
+        classifyStoredDeviceEvents { deviceCalendarService.isInformationalCalendar(id: $0) }
         guard deviceCalendarService.enabled else { return }
         isSyncingCalendar = true
         defer { isSyncingCalendar = false }
@@ -40,6 +41,30 @@ extension MiraStore {
         } catch {
             context.rollback()
             calendarSyncStatus = "更新できませんでした。保存済みの予定を表示しています。\(error.localizedDescription)"
+        }
+    }
+
+    /// Events stored by earlier versions do not say what kind of calendar they came from, and a sync only
+    /// reaches nearby months and not at all while the connection is stopped.
+    func classifyStoredDeviceEvents(isInformational: (String) -> Bool?) {
+        let unknown = items.filter { $0.deviceEvent != nil && $0.deviceEvent?.isInformational == nil }
+        guard !unknown.isEmpty else { return }
+        do {
+            var changed = false
+            for item in unknown {
+                guard let calendarID = item.deviceEvent?.calendarID, let value = isInformational(calendarID),
+                      let entity = try entity(id: item.id) else { continue }
+                var snapshot = entity.snapshot
+                snapshot.deviceEvent?.isInformational = value
+                entity.apply(snapshot)
+                changed = true
+            }
+            guard changed else { return }
+            try context.save()
+            try refresh()
+        } catch {
+            // Unclassified events stay memos, and the next refresh tries again.
+            context.rollback()
         }
     }
 
@@ -65,9 +90,6 @@ extension MiraStore {
             value.endDate = event.end
             value.isAllDay = event.allDay
             value.deviceEvent = event.reference
-            if value.occupiesTime == nil, event.allDay, event.isInformational {
-                value.occupiesTime = false
-            }
             if !value.countsAgainstWhitespace {
                 value.loadClass = .light
                 value.loadReason = ""

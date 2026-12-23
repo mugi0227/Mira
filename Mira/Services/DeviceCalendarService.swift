@@ -56,9 +56,14 @@ final class DeviceCalendarService {
             guard let reference = reference(for: event), event.endDate > event.startDate else { return nil }
             let localID = defaults.string(forKey: "mira.calendar.link.\(reference.key)").flatMap(UUID.init(uuidString:))
             return DeviceCalendarEvent(reference: reference, title: event.title ?? "予定", start: event.startDate,
-                                       end: event.endDate, allDay: event.isAllDay, localID: localID,
-                                       isInformational: event.calendar?.isInformational ?? false)
+                                       end: event.endDate, allDay: event.isAllDay, localID: localID)
         }
+    }
+
+    /// nil when the calendar is gone or cannot be read.
+    func isInformationalCalendar(id: String) -> Bool? {
+        guard hasAccess else { return nil }
+        return eventStore.calendar(withIdentifier: id)?.isInformational
     }
 
     /// Google serves its holiday and birthday calendars as ordinary read-only ones, so only the name tells.
@@ -106,7 +111,8 @@ final class DeviceCalendarService {
     private func reference(for event: EKEvent) -> DeviceEventReference? {
         guard let id = event.eventIdentifier, let calendarID = event.calendar?.calendarIdentifier else { return nil }
         return DeviceEventReference(eventID: id, calendarID: calendarID, occurrenceStart: event.startDate,
-                                    isRecurring: event.hasRecurrenceRules, modifiedAt: event.lastModifiedDate)
+                                    isRecurring: event.hasRecurrenceRules, modifiedAt: event.lastModifiedDate,
+                                    isInformational: event.calendar?.isInformational)
     }
 }
 
