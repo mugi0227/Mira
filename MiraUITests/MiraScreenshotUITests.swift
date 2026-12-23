@@ -23,13 +23,13 @@ final class MiraScreenshotUITests: XCTestCase {
         let heading = app.descendants(matching: .any)["homeMonthHeading"].firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
         XCTAssertEqual(heading.label, "2026年9月、11件の予定")
-        app.tabBars.buttons["余白"].tap()
+        app.tabBars.buttons["余白"].firstMatch.tap()
         let place = app.buttons["おすすめ配置を更新"]
         XCTAssertTrue(place.waitForExistence(timeout: 5))
         place.tap()
         let banner = app.descendants(matching: .any)["calendarUndoBanner"].firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
-        app.tabBars.buttons["調整"].tap()
+        app.tabBars.buttons["調整"].firstMatch.tap()
         let tabs = app.tabBars.firstMatch
         let clearOfTabs = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             banner.exists && banner.frame.maxY <= tabs.frame.minY - 12
@@ -37,7 +37,7 @@ final class MiraScreenshotUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [clearOfTabs], timeout: 5), .completed,
                        "Undo banner \(banner.frame) must clear native tabs \(tabs.frame)")
         for title in ["カレンダー", "調整", "余白", "Mira"] {
-            XCTAssertTrue(tabs.buttons[title].isHittable)
+            XCTAssertTrue(tabs.buttons[title].firstMatch.isHittable)
         }
         let toast = app.staticTexts["appToast"]
         XCTAssertTrue(toast.exists)
@@ -46,7 +46,7 @@ final class MiraScreenshotUITests: XCTestCase {
         app.buttons["取り消す"].tap()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: banner)
         XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 5), .completed)
-        XCTAssertTrue(tabs.buttons["カレンダー"].isHittable)
+        XCTAssertTrue(tabs.buttons["カレンダー"].firstMatch.isHittable)
         XCTAssertLessThanOrEqual(toast.frame.maxY, tabs.frame.minY - 12)
         XCTAssertEqual(toast.frame.midX, app.frame.midX, accuracy: 1)
         capture("toast-undone-soft-minimal")
@@ -74,7 +74,7 @@ final class MiraScreenshotUITests: XCTestCase {
             tap(app.buttons["余白を置いて始める"], in: app)
         }
 
-        _ = app.tabBars.buttons["カレンダー"].waitForExistence(timeout: 8)
+        _ = app.tabBars.buttons["カレンダー"].firstMatch.waitForExistence(timeout: 8)
         settle(1.0)
         capture("04-home-top")
         app.swipeUp()
@@ -130,11 +130,11 @@ final class MiraScreenshotUITests: XCTestCase {
             }
         }
 
-        if tap(app.tabBars.buttons["調整"], in: app) {
+        if tap(app.tabBars.buttons["調整"].firstMatch, in: app) {
             capture("10-adjustments")
         }
 
-        if tap(app.tabBars.buttons["余白"], in: app) {
+        if tap(app.tabBars.buttons["余白"].firstMatch, in: app) {
             capture("11-my-margins")
             let review = app.descendants(matching: .any)["weeklyReviewCard"]
             if review.waitForExistence(timeout: 3) {

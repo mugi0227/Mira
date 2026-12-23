@@ -12,7 +12,7 @@ final class AdjustmentsNextActionUITests: XCTestCase {
             XCTAssertTrue(app.buttons["余白を置いて始める"].waitForExistence(timeout: 5))
             app.buttons["余白を置いて始める"].tap()
         }
-        let tab = app.tabBars.buttons["調整"]
+        let tab = app.tabBars.buttons["調整"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 12))
         tab.tap()
         XCTAssertTrue(app.staticTexts["会う日を、すっと決める"].waitForExistence(timeout: 5))
@@ -56,7 +56,7 @@ final class AdjustmentsNextActionUITests: XCTestCase {
             XCTAssertTrue(app.buttons["余白を置いて始める"].waitForExistence(timeout: 5))
             app.buttons["余白を置いて始める"].tap()
         }
-        let tab = app.tabBars.buttons["調整"]
+        let tab = app.tabBars.buttons["調整"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 12))
         tab.tap()
 

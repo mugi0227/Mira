@@ -13,7 +13,7 @@ final class ConfirmedAdjustmentUITests: XCTestCase {
             XCTAssertTrue(start.waitForExistence(timeout: 3))
             start.tap()
         }
-        let tab = app.tabBars.buttons["調整"]
+        let tab = app.tabBars.buttons["調整"].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         let picker = app.segmentedControls.firstMatch

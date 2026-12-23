@@ -31,11 +31,11 @@ final class OneLineCatSkinUITests: XCTestCase {
         XCTAssertTrue(app.miraChatButton.waitForExistence(timeout: 5))
         capture("oneline-home")
 
-        app.tabBars.buttons["余白"].tap()
+        app.tabBars.buttons["余白"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["oneLineCat"].firstMatch.waitForExistence(timeout: 5))
         capture("oneline-margins")
 
-        app.tabBars.buttons["調整"].tap()
+        app.tabBars.buttons["調整"].firstMatch.tap()
         capture("oneline-adjustments")
 
         app.openCalendar()
