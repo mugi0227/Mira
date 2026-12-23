@@ -26,4 +26,6 @@ struct DeviceCalendarEvent: Sendable {
     var end: Date
     var allDay: Bool
     var localID: UUID?
+    /// Holidays, birthdays and subscribed feeds tell you about a day; they are not the person's own plans.
+    var isInformational = false
 }

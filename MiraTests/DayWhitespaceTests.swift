@@ -49,13 +49,14 @@ final class DayWhitespaceTests: XCTestCase {
         memo.occupiesTime = false
         var allDay = TestFixtures.event(day: 2, hour: 0, duration: 24)
         allDay.isAllDay = true
+        allDay.occupiesTime = false
         let birthday = TestFixtures.event(day: 2, kind: .birthday)
         let rest = TestFixtures.event(day: 2, kind: .margin, marginKind: .rest)
         var actualEvent = TestFixtures.event(day: 2, hour: 18, duration: 1)
         actualEvent.bufferBeforeMinutes = 60
         actualEvent.bufferAfterMinutes = 60
         XCTAssertEqual(measure([memo, allDay, birthday, rest, actualEvent]).availableMinutes, 900)
-        allDay.occupiesTime = true
+        allDay.occupiesTime = nil
         XCTAssertEqual(measure([allDay]).availableMinutes, 0)
     }
 

@@ -65,7 +65,15 @@ extension MiraStore {
             value.endDate = event.end
             value.isAllDay = event.allDay
             value.deviceEvent = event.reference
-            if existing?.loadReason != "あなたが明示的に変更した負荷" {
+            if value.occupiesTime == nil, event.allDay, event.isInformational {
+                value.occupiesTime = false
+            }
+            if !value.countsAgainstWhitespace {
+                value.loadClass = .light
+                value.loadReason = ""
+                value.bufferBeforeMinutes = 0
+                value.bufferAfterMinutes = 0
+            } else if existing?.loadReason != "あなたが明示的に変更した負荷" {
                 value.loadClass = load.loadClass
                 value.loadReason = load.reason
                 value.bufferBeforeMinutes = load.bufferBeforeMinutes

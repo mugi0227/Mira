@@ -235,9 +235,6 @@ extension MiraStore {
         after.startDate = start
         after.endDate = end
         after.isAllDay = isAllDay
-        if isAllDay != before.isAllDay, before.occupiesTime == nil {
-            after.occupiesTime = before.countsAgainstWhitespace
-        }
         let timingChanged = start != before.startDate || end != before.endDate || isAllDay != before.isAllDay
         if timingChanged {
             after.exactTimeKnown = true

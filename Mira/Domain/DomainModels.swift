@@ -263,11 +263,11 @@ struct CalendarItemSnapshot: Identifiable, Codable, Hashable, Sendable {
     var conversationCaseID: UUID? = nil
     var deviceEvent: DeviceEventReference? = nil
     var colorTag: EventColorTag? = nil
-    /// nil preserves old data: timed events occupy time; all-day memos do not.
+    /// Plans occupy time, all-day ones included, unless explicitly kept as a memo (`false`).
     var occupiesTime: Bool? = nil
 
     var countsAgainstWhitespace: Bool {
-        kind == .confirmed && (occupiesTime ?? !isAllDay)
+        kind == .confirmed && (occupiesTime ?? true)
     }
 
     var occupiedInterval: DateInterval {

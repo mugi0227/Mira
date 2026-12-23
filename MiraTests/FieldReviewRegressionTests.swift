@@ -308,6 +308,39 @@ final class FieldReviewRegressionTests: XCTestCase {
         XCTAssertFalse(item.overlapsDay(start.addingDays(1, calendar: west), calendar: west))
     }
 
+    func testImportedAllDayPlansOccupyTimeButHolidaysStayMemos() throws {
+        let start = TestFixtures.date(day: 10, hour: 0)
+        let interval = DateInterval(start: start.addingDays(-1), end: start.addingDays(5))
+        var trip = deviceEvent("徳島", start: start)
+        trip.end = start.addingDays(2)
+        trip.allDay = true
+        var holiday = deviceEvent("元日", start: start)
+        holiday.end = start.addingDays(1)
+        holiday.allDay = true
+        holiday.isInformational = true
+        let store = try makeStore()
+        try store.mergeDeviceCalendarEvents([trip, holiday], in: interval, selectedIDs: ["phone"])
+
+        let savedTrip = try XCTUnwrap(store.items.first { $0.title == "徳島" })
+        let savedHoliday = try XCTUnwrap(store.items.first { $0.title == "元日" })
+        XCTAssertTrue(savedTrip.countsAgainstWhitespace)
+        XCTAssertFalse(savedHoliday.countsAgainstWhitespace)
+        XCTAssertEqual(savedHoliday.bufferBeforeMinutes, 0)
+
+        XCTAssertTrue(store.setOccupiesTime(itemID: savedTrip.id, to: false))
+        XCTAssertTrue(store.setOccupiesTime(itemID: savedHoliday.id, to: true))
+        try store.mergeDeviceCalendarEvents([trip, holiday], in: interval, selectedIDs: ["phone"])
+        XCTAssertEqual(store.items.first { $0.id == savedTrip.id }?.countsAgainstWhitespace, false, "a refresh keeps the choice")
+        XCTAssertEqual(store.items.first { $0.id == savedHoliday.id }?.countsAgainstWhitespace, true, "a refresh keeps the choice")
+    }
+
+    func testInformationalCalendarsAreRecognizedWithoutCatchingOwnOnes() {
+        XCTAssertTrue(DeviceCalendarService.isInformational(isFeed: true, canWrite: false, title: "Feed"))
+        XCTAssertTrue(DeviceCalendarService.isInformational(isFeed: false, canWrite: false, title: "日本の祝日"))
+        XCTAssertFalse(DeviceCalendarService.isInformational(isFeed: false, canWrite: true, title: "祝日の予定"))
+        XCTAssertFalse(DeviceCalendarService.isInformational(isFeed: false, canWrite: false, title: "職場"))
+    }
+
     func testBulkWeekdayEditPreservesWeekendAndPersistsTheFiveDays() throws {
         let store = try makeStore()
         var rules = AvailabilityRuleDraft.standardWeekdays

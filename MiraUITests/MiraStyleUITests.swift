@@ -6,7 +6,7 @@ final class MiraStyleUITests: XCTestCase {
         launchHome()
         app.buttons["追加メニュー"].tap()
         app.buttons["予定・余白を追加"].tap()
-        let memo = app.switches["時間を取らない予定"]
+        let memo = app.switches["メモにする"]
         XCTAssertTrue(memo.waitForExistence(timeout: 5))
         memo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let discard = app.buttons["下書きを削除"]
@@ -58,7 +58,7 @@ final class MiraStyleUITests: XCTestCase {
         let memoTitle = "家族と友だちの長い出張予定を残すためのメモ"
         title.typeText(memoTitle)
         title.typeText("\n")
-        let toggle = app.switches["時間を取らない予定"]
+        let toggle = app.switches["メモにする"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 3))
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
@@ -101,14 +101,15 @@ final class MiraStyleUITests: XCTestCase {
         XCTAssertTrue(memoRow.isHittable)
         XCTAssertEqual(memoRows.count, 1)
         memoRow.tap()
-        let occupancy = app.buttons["eventOccupiesTime"]
-        XCTAssertTrue(occupancy.waitForExistence(timeout: 5))
-        XCTAssertEqual(occupancy.value as? String, "オフ")
+        let plan = app.buttons["eventKindPlan"]
+        let memoKind = app.buttons["eventKindMemo"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        XCTAssertTrue(memoKind.isSelected)
         let detail = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         detail.name = "memo-detail"
         detail.lifetime = .keepAlways
         add(detail)
-        occupancy.tap()
+        plan.tap()
         let approve = app.buttons["影響を承認して変更"]
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
         let cancel = app.buttons["キャンセル"]
@@ -117,15 +118,15 @@ final class MiraStyleUITests: XCTestCase {
         } else {
             app.buttons["閉じる"].firstMatch.tap()
         }
-        XCTAssertEqual(occupancy.value as? String, "オフ")
-        occupancy.tap()
+        XCTAssertTrue(memoKind.isSelected)
+        plan.tap()
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
         approve.tap()
-        expectation(for: NSPredicate(format: "value == %@", "オン"), evaluatedWith: occupancy)
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: plan)
         waitForExpectations(timeout: 5)
-        XCTAssertEqual(occupancy.value as? String, "オン", app.debugDescription)
-        occupancy.tap()
-        XCTAssertEqual(occupancy.value as? String, "オフ")
+        XCTAssertFalse(memoKind.isSelected, app.debugDescription)
+        memoKind.tap()
+        XCTAssertTrue(memoKind.isSelected)
         app.buttons["閉じる"].tap()
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(menu.waitForExistence(timeout: 5))

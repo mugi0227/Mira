@@ -56,8 +56,16 @@ final class DeviceCalendarService {
             guard let reference = reference(for: event), event.endDate > event.startDate else { return nil }
             let localID = defaults.string(forKey: "mira.calendar.link.\(reference.key)").flatMap(UUID.init(uuidString:))
             return DeviceCalendarEvent(reference: reference, title: event.title ?? "予定", start: event.startDate,
-                                       end: event.endDate, allDay: event.isAllDay, localID: localID)
+                                       end: event.endDate, allDay: event.isAllDay, localID: localID,
+                                       isInformational: event.calendar?.isInformational ?? false)
         }
+    }
+
+    /// Google serves its holiday and birthday calendars as ordinary read-only ones, so only the name tells.
+    nonisolated static func isInformational(isFeed: Bool, canWrite: Bool, title: String) -> Bool {
+        isFeed || (!canWrite && ["祝日", "誕生日", "holiday", "birthday"].contains {
+            title.localizedCaseInsensitiveContains($0)
+        })
     }
 
     /// An export is always an explicit user action. Existing device events are edited in Calendar UI.
@@ -99,6 +107,13 @@ final class DeviceCalendarService {
         guard let id = event.eventIdentifier, let calendarID = event.calendar?.calendarIdentifier else { return nil }
         return DeviceEventReference(eventID: id, calendarID: calendarID, occurrenceStart: event.startDate,
                                     isRecurring: event.hasRecurrenceRules, modifiedAt: event.lastModifiedDate)
+    }
+}
+
+private extension EKCalendar {
+    var isInformational: Bool {
+        DeviceCalendarService.isInformational(isFeed: type == .birthday || type == .subscription,
+                                              canWrite: allowsContentModifications, title: title)
     }
 }
 
