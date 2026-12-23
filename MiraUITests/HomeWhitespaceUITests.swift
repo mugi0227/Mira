@@ -318,7 +318,7 @@ final class HomeWhitespaceUITests: XCTestCase {
         let dinner = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "みんなでご飯、")).firstMatch
         XCTAssertTrue(dinner.waitForExistence(timeout: 5))
         dinner.tap()
-        let toggle = app.buttons["eventOccupiesTime"]
+        let toggle = app.buttons["eventKindMemo"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         toggle.tap()
         app.buttons["閉じる"].tap()

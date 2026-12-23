@@ -263,11 +263,17 @@ struct CalendarItemSnapshot: Identifiable, Codable, Hashable, Sendable {
     var conversationCaseID: UUID? = nil
     var deviceEvent: DeviceEventReference? = nil
     var colorTag: EventColorTag? = nil
-    /// nil preserves old data: timed events occupy time; all-day memos do not.
+    /// The person's own choice of plan or memo; nil leaves it to the default below.
     var occupiesTime: Bool? = nil
 
     var countsAgainstWhitespace: Bool {
-        kind == .confirmed && (occupiesTime ?? !isAllDay)
+        kind == .confirmed && (occupiesTime ?? !isInformationalDay)
+    }
+
+    /// An all-day entry from a calendar not yet known to hold plans must not fill up the day.
+    private var isInformationalDay: Bool {
+        guard isAllDay, let deviceEvent else { return false }
+        return deviceEvent.isInformational ?? true
     }
 
     var occupiedInterval: DateInterval {

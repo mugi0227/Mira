@@ -110,7 +110,7 @@ struct HomeView: View {
                         Label("自分に戻れる時間を、ひと目で。", systemImage: "circle.dotted")
                             .font(.title2.weight(.semibold))
                         Text(store.whitespaceMeterDirection.explanation)
-                        Text("重なる予定は一度だけ数えます。休息や読書などの余白、予定前後のゆとり、誕生日、終日メモは減らしません。時間を使わない予定は、詳細の「時間を使う予定」をオフにできます。")
+                        Text("重なる予定は一度だけ数えます。休息や読書などの余白、予定前後のゆとり、誕生日、メモは減らしません。時間を使わない予定は、詳細で「メモ」に切り替えられます。")
                         Text("今月の合計は、過去の日も含むひと月全体の余白です。起きる時間と寝る時間は「基本時間」で変更できます。")
                             .font(.footnote)
                             .foregroundStyle(palette.secondaryText)

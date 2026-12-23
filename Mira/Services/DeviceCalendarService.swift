@@ -60,6 +60,19 @@ final class DeviceCalendarService {
         }
     }
 
+    /// nil when the calendar is gone or cannot be read.
+    func isInformationalCalendar(id: String) -> Bool? {
+        guard hasAccess else { return nil }
+        return eventStore.calendar(withIdentifier: id)?.isInformational
+    }
+
+    /// Google serves its holiday and birthday calendars as ordinary read-only ones, so only the name tells.
+    nonisolated static func isInformational(isFeed: Bool, canWrite: Bool, title: String) -> Bool {
+        isFeed || (!canWrite && ["祝日", "誕生日", "holiday", "birthday"].contains {
+            title.localizedCaseInsensitiveContains($0)
+        })
+    }
+
     /// An export is always an explicit user action. Existing device events are edited in Calendar UI.
     func export(_ item: CalendarItemSnapshot) throws -> DeviceEventReference {
         guard enabled, hasAccess else { throw CalendarConnectionError.access }
@@ -98,7 +111,15 @@ final class DeviceCalendarService {
     private func reference(for event: EKEvent) -> DeviceEventReference? {
         guard let id = event.eventIdentifier, let calendarID = event.calendar?.calendarIdentifier else { return nil }
         return DeviceEventReference(eventID: id, calendarID: calendarID, occurrenceStart: event.startDate,
-                                    isRecurring: event.hasRecurrenceRules, modifiedAt: event.lastModifiedDate)
+                                    isRecurring: event.hasRecurrenceRules, modifiedAt: event.lastModifiedDate,
+                                    isInformational: event.calendar?.isInformational)
+    }
+}
+
+private extension EKCalendar {
+    var isInformational: Bool {
+        DeviceCalendarService.isInformational(isFeed: type == .birthday || type == .subscription,
+                                              canWrite: allowsContentModifications, title: title)
     }
 }
 

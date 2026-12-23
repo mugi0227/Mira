@@ -197,14 +197,14 @@ struct NewItemSheet: View {
                         guard !colorChosenByUser else { return }
                         colorTag = store.suggestedColor(forTitle: value)
                     }
-                Toggle("時間を取らない予定", isOn: $isMemo)
+                Toggle("メモにする", isOn: $isMemo)
                     .onChange(of: isMemo) { _, value in
                         if value { isImportant = false }
                     }
             } header: {
                 Text("予定")
             } footer: {
-                Text("メモや人の予定など。空き時間や余白の計算には入りません")
+                Text("メモは、空き時間や余白の計算に入りません。")
             }
             .listRowBackground(palette.surface)
 

@@ -2,9 +2,11 @@ import XCTest
 @testable import Mira
 
 final class MemoTests: XCTestCase {
-    func testAllDayDefaultUsesMemoBehaviorUnlessExplicitlyOccupyingTime() {
+    func testAllDayPlanOccupiesTimeUnlessKeptAsMemo() {
         var allDay = TestFixtures.event(day: 10, hour: 0, duration: 24, load: .heavy)
         allDay.isAllDay = true
+        XCTAssertTrue(allDay.countsAgainstWhitespace, "a plan with no explicit choice occupies its day")
+        allDay.occupiesTime = false
         let slot = CandidateSlotSnapshot(startDate: TestFixtures.date(day: 10, hour: 18),
             endDate: TestFixtures.date(day: 10, hour: 20), timeOfDay: .evening)
         XCTAssertFalse(allDay.countsAgainstWhitespace)

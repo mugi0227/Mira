@@ -48,41 +48,11 @@ struct EventDetailSheet: View {
                     detailCard
                     if item.kind == .confirmed {
                         VStack(alignment: .leading, spacing: MiraSpacing.xs) {
-                            Button {
-                                let enabled = !occupiesTime
-                                guard let updated = store.occupancyConvertedSnapshot(for: item, occupiesTime: enabled) else { return }
-                                if enabled {
-                                    let margins = store.previewImpact(for: updated).overlappingMargins
-                                    var warnings = store.eventEntryConflicts(for: updated)
-                                    if !margins.isEmpty {
-                                        warnings.append("消費する余白：" + margins.map(\.title).joined(separator: "、"))
-                                    }
-                                    occupancyWarning = warnings.joined(separator: "\n")
-                                    occupancyPreview = updated
-                                    previewedMarginIDs = Set(margins.map(\.id))
-                                    showOccupancyConfirmation = true
-                                } else if store.setOccupiesTime(itemID: item.id, to: false) {
-                                    occupiesTime = false
-                                    selectedLoad = item.loadClass
-                                }
-                            } label: {
-                                HStack(spacing: MiraSpacing.md) {
-                                    Text("時間を使う予定")
-                                        .font(.headline)
-                                    Spacer(minLength: 0)
-                                    Label(occupiesTime ? "使う" : "メモ", systemImage: occupiesTime ? "checkmark.circle.fill" : "circle")
-                                        .font(.subheadline.weight(.semibold))
-                                }
-                                .foregroundStyle(palette.accent)
-                                .padding(MiraSpacing.sm)
-                                .frame(minHeight: 48)
-                                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: MiraRadius.small))
+                            HStack(spacing: MiraSpacing.xs) {
+                                kindButton("予定", symbol: "calendar", occupies: true, identifier: "eventKindPlan")
+                                kindButton("メモ", symbol: "note.text", occupies: false, identifier: "eventKindMemo")
                             }
-                            .buttonStyle(MiraPressStyle())
-                            .accessibilityLabel("時間を使う予定")
-                            .accessibilityValue(occupiesTime ? "オン" : "オフ")
-                            .accessibilityIdentifier("eventOccupiesTime")
-                            Text("オフにすると、メモとして表示し、日ごとの余白を減らしません。")
+                            Text("メモは、空き時間や余白の計算に入りません。")
                                 .font(.caption)
                                 .foregroundStyle(palette.secondaryText)
                         }
@@ -137,7 +107,7 @@ struct EventDetailSheet: View {
             } message: { reason in
                 Text(reason)
             }
-            .confirmationDialog("時間を取る予定に変更しますか？", isPresented: $showOccupancyConfirmation) {
+            .confirmationDialog("予定に変更しますか？", isPresented: $showOccupancyConfirmation) {
                 Button("影響を承認して変更") {
                     if store.setOccupiesTime(itemID: item.id, to: true,
                         previewedSnapshot: occupancyPreview, previewedMarginIDs: previewedMarginIDs) {
@@ -158,6 +128,47 @@ struct EventDetailSheet: View {
             }
         }
         .tint(palette.accent)
+    }
+
+    private func kindButton(_ title: String, symbol: String, occupies: Bool, identifier: String) -> some View {
+        let selected = occupiesTime == occupies
+        return Button { changeKind(occupies: occupies) } label: {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? palette.accent : palette.secondaryText)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(selected ? palette.accentSoft : .clear,
+                            in: RoundedRectangle(cornerRadius: MiraRadius.small, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: MiraRadius.small, style: .continuous)
+                        .stroke(selected ? palette.accent : palette.primaryText.opacity(0.12), lineWidth: selected ? 1.5 : 1)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MiraPressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func changeKind(occupies: Bool) {
+        guard occupies != occupiesTime else { return }
+        guard occupies else {
+            if store.setOccupiesTime(itemID: item.id, to: false) {
+                occupiesTime = false
+                selectedLoad = item.loadClass
+            }
+            return
+        }
+        guard let updated = store.occupancyConvertedSnapshot(for: item, occupiesTime: true) else { return }
+        let margins = store.previewImpact(for: updated).overlappingMargins
+        var warnings = store.eventEntryConflicts(for: updated)
+        if !margins.isEmpty {
+            warnings.append("消費する余白：" + margins.map(\.title).joined(separator: "、"))
+        }
+        occupancyWarning = warnings.joined(separator: "\n")
+        occupancyPreview = updated
+        previewedMarginIDs = Set(margins.map(\.id))
+        showOccupancyConfirmation = true
     }
 
     private func startEditing() {
